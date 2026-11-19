@@ -8,7 +8,7 @@ export default function NewsPage() {
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-sm font-semibold text-rahoot-muted hover:text-rahoot-ink">
+        <Link href="/dashboard" className="sa-back">
           <IconArrowRight className="h-4 w-4 rotate-180" /> Back to Dashboard
         </Link>
         <h1 className="mt-2 text-3xl font-black tracking-tight">Cool News!!</h1>

@@ -46,9 +46,21 @@ export async function startOrGetAttempt(studentId: string, quizId: string, total
   const existing = await getAttempt(studentId, quizId);
   if (existing) return existing;
 
-  return prisma.quizAttempt.create({
-    data: { studentId, homeworkId: quizId, totalQuestions },
-  });
+  try {
+    return await prisma.quizAttempt.create({
+      data: { studentId, homeworkId: quizId, totalQuestions },
+    });
+  } catch (err) {
+    // A double-click / second tab can run this concurrently: both requests
+    // see "no attempt" and race to create one. @@unique([studentId,
+    // homeworkId]) guarantees only one row wins; the loser must simply use
+    // that row rather than surface the P2002 as a 500 error page.
+    if ((err as { code?: string })?.code === "P2002") {
+      const winner = await getAttempt(studentId, quizId);
+      if (winner) return winner;
+    }
+    throw err;
+  }
 }
 
 /**

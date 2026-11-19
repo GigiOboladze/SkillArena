@@ -2,7 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { can, ROLE_LABELS } from "@/lib/authz";
 import { incoScopeWhere, lecturerGroups, quizScopeWhere, studentScopeWhere, supervisedCaptainIds } from "@/lib/scope";
-import { requestNow } from "@/lib/time-ago";
+import { requestNow, schoolDate } from "@/lib/time-ago";
 import type { User } from "@/generated/prisma/client";
 
 const WEEK_MS = 7 * 24 * 3600 * 1000;
@@ -102,7 +102,7 @@ export async function StaffOverview({ staff }: { staff: User }) {
                     <span className="block truncate text-sm text-rahoot-muted">{n.body}</span>
                   </Link>
                   <small className={n.followUpAt! < new Date(requestNow()) ? "sa-st-tone is-bad" : "sa-st-tone is-medium"}>
-                    {n.followUpAt!.toISOString().slice(0, 10)}
+                    {schoolDate(n.followUpAt!)}
                   </small>
                 </li>
               ))}

@@ -46,7 +46,7 @@ export default async function NewStudentPage({ searchParams }: PageProps<"/admin
           <path d="M0 110 C 180 110, 280 20, 600 30" fill="none" strokeWidth="3" />
         </svg>
         <div className="relative min-w-0">
-          <Link href={`/admin/students?program=${programId}`} className="inline-flex items-center gap-2 font-medium text-rahoot-ink hover:text-rahoot-red">
+          <Link href={`/admin/students?program=${programId}`} className="sa-back">
             <span aria-hidden>&larr;</span> Back to Students
           </Link>
           <h1 className="sa-pg-title !mt-3">Create Student</h1>

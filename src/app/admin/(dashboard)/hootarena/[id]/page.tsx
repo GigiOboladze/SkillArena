@@ -284,14 +284,14 @@ export default async function ManageHootGamePage({ params, searchParams }: PageP
                 <li key={q.id} className="sa-hg-q">
                   {editable ? (
                     <div className="sa-hg-move">
-                      <form action={moveUp}>
+                      <form action={moveUp} data-allow-resubmit>
                         <button type="submit" disabled={i === 0} title="Move up" aria-label={`Move question ${i + 1} up`}>
                           <svg {...svg} strokeWidth={2.4} className="h-4 w-4">
                             <path d="m6 14 6-6 6 6" />
                           </svg>
                         </button>
                       </form>
-                      <form action={moveDown}>
+                      <form action={moveDown} data-allow-resubmit>
                         <button type="submit" disabled={i === questions.length - 1} title="Move down" aria-label={`Move question ${i + 1} down`}>
                           <svg {...svg} strokeWidth={2.4} className="h-4 w-4">
                             <path d="m6 10 6 6 6-6" />

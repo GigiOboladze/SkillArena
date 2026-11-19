@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import {
@@ -48,7 +48,11 @@ export type SidebarItem = {
   count?: number;
   /** Short label for the phone bottom tab bar (falls back to `label`). */
   shortLabel?: string;
+  /** Shown directly in the phone tab bar (max 4) when there are more items than fit; the rest go under "More". */
+  primary?: boolean;
 };
+
+const MAX_TABS = 5;
 
 function isActive(pathname: string, item: SidebarItem) {
   if (item.exact) return pathname === item.href;
@@ -65,8 +69,9 @@ function Count({ value }: { value?: number }) {
  *
  * - From `lg` up: a left sidebar (logo, nav, then the signed-in user,
  *   theme switch and log out pinned to the bottom).
- * - Below `lg`: a sticky top bar with a horizontally scrollable pill row,
- *   so nothing is hidden behind a menu button on a phone.
+ * - Below `lg`: a slim top bar (logo, theme, log out) plus an app-style
+ *   bottom tab bar. Menus with more than five items show the role's main
+ *   destinations (`primary`) and a "More" sheet listing every section.
  *
  * It is a client component only because the active-item highlight needs
  * `usePathname()`. Which items appear (e.g. Super-Admin-only links) is
@@ -80,7 +85,6 @@ export function AppSidebar({
   userName,
   userDetail,
   logoutAction,
-  bottomNav = false,
 }: {
   homeHref: string;
   /** Small tag next to the wordmark, e.g. "Admin". */
@@ -89,21 +93,60 @@ export function AppSidebar({
   userName: string;
   userDetail: string | null;
   logoutAction: () => Promise<void>;
-  /**
-   * Phones/tablets: show the items as an app-style tab bar fixed to the
-   * bottom of the screen instead of the scrollable pill row (best for a
-   * handful of items - the student area).
-   */
+  /** Kept for compatibility: phones/tablets now always get the bottom tab bar. */
   bottomNav?: boolean;
 }) {
   const pathname = usePathname();
-  const pillRow = useRef<HTMLElement>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreBtn = useRef<HTMLButtonElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
 
-  // Keep the current page's pill in view in the scrollable top row.
+  // Phones/tablets: everything fits in the tab bar for small menus (students);
+  // bigger staff menus show their role's main destinations plus "More".
+  const needsMore = items.length > MAX_TABS;
+  const tabs = needsMore
+    ? (items.some((i) => i.primary) ? items.filter((i) => i.primary) : items).slice(0, MAX_TABS - 1)
+    : items;
+  const activeInMore = needsMore && items.some((i) => !tabs.includes(i) && isActive(pathname, i));
+  const moreCount = needsMore ? items.filter((i) => !tabs.includes(i)).reduce((n, i) => n + (i.count ?? 0), 0) : 0;
+
+  const closeMore = useCallback(() => {
+    setMoreOpen(false);
+    moreBtn.current?.focus();
+  }, []);
+
+  // Sheet focus handling: focus the first item, trap Tab inside, Esc closes.
   useEffect(() => {
-    const active = pillRow.current?.querySelector<HTMLElement>('[aria-current="page"]');
-    active?.scrollIntoView({ block: "nearest", inline: "center" });
-  }, [pathname]);
+    if (!moreOpen) return;
+    const el = sheet.current;
+    const focusables = () => [...(el?.querySelectorAll<HTMLElement>("a[href], button:not([disabled])") ?? [])];
+    focusables()[0]?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeMore();
+      } else if (e.key === "Tab") {
+        const f = focusables();
+        if (!f.length) return;
+        const first = f[0];
+        const last = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [moreOpen, closeMore]);
 
   return (
     <>
@@ -152,67 +195,141 @@ export function AppSidebar({
         </div>
       </aside>
 
-      {/* Mobile / tablet top bar */}
-      <header className={`sa-topbar ${bottomNav ? "has-bottomnav" : ""}`}>
-        <div className="flex items-center justify-between gap-3 px-4 pt-3">
+      {/* Phone / tablet top bar: brand + quick account actions */}
+      <header className="sa-topbar has-bottomnav">
+        <div className="sa-topbar-row">
           <Link href={homeHref} className="flex min-w-0 items-center gap-2" aria-label="SkillArena home">
             <Logo size={28} priority />
             {areaLabel && <span className="sa-area-tag">{areaLabel}</span>}
           </Link>
           <div className="flex items-center gap-2">
             <ThemeToggle />
+            {!needsMore && (
+              <form action={logoutAction}>
+                <button type="submit" className="sa-icon-btn" aria-label="Log out">
+                  <IconLogout className="h-5 w-5" />
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Phone / tablet bottom tab bar */}
+      <nav
+        className="sa-bottomnav"
+        aria-label="Main navigation"
+        style={{ gridTemplateColumns: `repeat(${tabs.length + (needsMore ? 1 : 0)}, minmax(0, 1fr))` }}
+      >
+        {tabs.map((item) => {
+          const Icon = ICONS[item.icon];
+          const active = isActive(pathname, item);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={`sa-tab ${active ? "is-active" : ""}`}
+            >
+              <span className="sa-tab-icon">
+                <Icon className="h-[22px] w-[22px]" />
+                <Count value={item.count} />
+              </span>
+              <span className="sa-tab-label">{item.shortLabel ?? item.label}</span>
+            </Link>
+          );
+        })}
+        {needsMore && (
+          <button
+            ref={moreBtn}
+            type="button"
+            className={`sa-tab ${activeInMore || moreOpen ? "is-active" : ""}`}
+            aria-haspopup="dialog"
+            aria-expanded={moreOpen}
+            aria-controls="sa-more-sheet"
+            onClick={() => setMoreOpen((o) => !o)}
+          >
+            <span className="sa-tab-icon">
+              <IconMore className="h-[22px] w-[22px]" />
+              <Count value={moreCount} />
+            </span>
+            <span className="sa-tab-label">More</span>
+          </button>
+        )}
+      </nav>
+
+      {needsMore && moreOpen && (
+        <div className="sa-sheet-backdrop" onClick={closeMore}>
+          <div
+            id="sa-more-sheet"
+            ref={sheet}
+            className="sa-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label="All sections"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sa-sheet-handle" aria-hidden />
+            <div className="sa-sheet-user">
+              <div className="min-w-0">
+                <p className="truncate font-bold text-rahoot-ink">{userName}</p>
+                {userDetail && <p className="truncate text-sm text-rahoot-muted">{userDetail}</p>}
+              </div>
+              <button type="button" className="sa-icon-btn" aria-label="Close menu" onClick={closeMore}>
+                <IconClose className="h-5 w-5" />
+              </button>
+            </div>
+            <nav className="sa-sheet-grid" aria-label="All sections">
+              {items.map((item) => {
+                const Icon = ICONS[item.icon];
+                const active = isActive(pathname, item);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={`sa-sheet-item ${active ? "is-active" : ""}`}
+                    onClick={() => setMoreOpen(false)}
+                  >
+                    <span className="sa-sheet-icon">
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <span className="sa-sheet-label">{item.label}</span>
+                    <Count value={item.count} />
+                  </Link>
+                );
+              })}
+            </nav>
             <form action={logoutAction}>
-              <button type="submit" className="sa-icon-btn" aria-label="Log out">
-                <IconLogout className="h-5 w-5" />
+              <button type="submit" className="sa-sheet-item sa-sheet-logout w-full">
+                <span className="sa-sheet-icon">
+                  <IconLogout className="h-5 w-5" />
+                </span>
+                <span>Log out</span>
               </button>
             </form>
           </div>
         </div>
-        {!bottomNav && (
-        <nav ref={pillRow} className="sa-topbar-nav" aria-label="Main navigation">
-          {items.map((item) => {
-            const Icon = ICONS[item.icon];
-            const active = isActive(pathname, item);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={`sa-pill ${active ? "is-active" : ""}`}
-              >
-                <Icon />
-                {item.label}
-                <Count value={item.count} />
-              </Link>
-            );
-          })}
-        </nav>
-        )}
-        {bottomNav && <div className="h-3" aria-hidden />}
-      </header>
-
-      {bottomNav && (
-        <nav className="sa-bottomnav" aria-label="Main navigation" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
-          {items.map((item) => {
-            const Icon = ICONS[item.icon];
-            const active = isActive(pathname, item);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={`sa-tab ${active ? "is-active" : ""}`}
-              >
-                <span className="sa-tab-icon">
-                  <Icon className="h-[22px] w-[22px]" />
-                  <Count value={item.count} />
-                </span>
-                <span className="sa-tab-label">{item.shortLabel ?? item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
       )}
     </>
+  );
+}
+
+function IconMore({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className={className} aria-hidden>
+      <rect x="4" y="4" width="6" height="6" rx="1.5" />
+      <rect x="14" y="4" width="6" height="6" rx="1.5" />
+      <rect x="4" y="14" width="6" height="6" rx="1.5" />
+      <rect x="14" y="14" width="6" height="6" rx="1.5" />
+    </svg>
+  );
+}
+
+function IconClose({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" className={className} aria-hidden>
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
   );
 }

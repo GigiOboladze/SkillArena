@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getStaffWith } from "@/lib/staff-guard";
 import { isFullAdmin } from "@/lib/authz";
 import { canManageQuiz } from "@/lib/scope";
+import { schoolDateTime } from "@/lib/time-ago";
 
 const STATUS_STYLES: Record<string, string> = {
   IN_PROGRESS: "badge-neutral",
@@ -35,10 +36,10 @@ export default async function QuizResultsPage({
 
   return (
     <div>
-      <Link href={`/admin/quizzes/${id}`} className="text-sm text-rahoot-red hover:underline">
+      <Link href={`/admin/quizzes/${id}`} className="sa-back">
         &larr; Back to quiz
       </Link>
-      <h1 className="mt-2 text-2xl font-bold">{quiz.title} - results</h1>
+      <h1 className="mt-1">{quiz.title} - results</h1>
       <p className="mt-1 text-sm text-rahoot-muted">
         {quiz.quizAttempts.length} attempt{quiz.quizAttempts.length === 1 ? "" : "s"}
       </p>
@@ -47,7 +48,7 @@ export default async function QuizResultsPage({
         <p className="mt-8 text-rahoot-muted">No students have attempted this quiz yet.</p>
       ) : (
         <div className="mt-6 overflow-x-auto">
-          <table className="w-full min-w-[640px] border-separate border-spacing-y-2">
+          <table className="sa-rtable w-full border-separate border-spacing-y-2">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wide text-rahoot-muted">
                 <th className="px-3">Student</th>
@@ -61,21 +62,21 @@ export default async function QuizResultsPage({
             <tbody>
               {quiz.quizAttempts.map((attempt) => (
                 <tr key={attempt.id} className="card">
-                  <td className="px-3 py-3 font-semibold">
+                  <td data-label="Student" className="px-3 py-3 font-semibold">
                     <Link href={isFullAdmin(admin) ? `/admin/students/${attempt.studentId}` : `/admin/my-students/${attempt.studentId}`} className="hover:text-rahoot-red hover:underline">
                       {attempt.student.firstName} {attempt.student.lastName}
                     </Link>
                   </td>
-                  <td className="px-3 py-3">
+                  <td data-label="Status" className="px-3 py-3">
                     <span className={`badge ${STATUS_STYLES[attempt.status]}`}>{attempt.status}</span>
                   </td>
-                  <td className="px-3 py-3 font-mono">
+                  <td data-label="Score" className="px-3 py-3 font-mono">
                     {attempt.score} / {quiz._count.questions}
                   </td>
-                  <td className="px-3 py-3">{attempt.tabSwitchCount}</td>
-                  <td className="px-3 py-3 text-sm text-rahoot-muted">{attempt.failureReason ?? "-"}</td>
-                  <td className="px-3 py-3 text-sm text-rahoot-muted">
-                    {(attempt.completedAt ?? attempt.startedAt).toLocaleString()}
+                  <td data-label="Tab switches" className="px-3 py-3">{attempt.tabSwitchCount}</td>
+                  <td data-label="Reason" className="px-3 py-3 text-sm text-rahoot-muted">{attempt.failureReason ?? "-"}</td>
+                  <td data-label="Date" className="px-3 py-3 text-sm text-rahoot-muted">
+                    {schoolDateTime(attempt.completedAt ?? attempt.startedAt)}
                   </td>
                 </tr>
               ))}

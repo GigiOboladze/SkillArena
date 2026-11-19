@@ -80,7 +80,7 @@ export default async function ManageQuizPage({
         </div>
       )}
 
-      <Link href="/admin/quizzes" className="sa-qn-back">
+      <Link href="/admin/quizzes" className="sa-back">
         &larr; Back to quizzes
       </Link>
       <h1 className="sa-qn-title break-words">{quiz.title}</h1>
@@ -159,7 +159,7 @@ export default async function ManageQuizPage({
               return (
                 <li key={q.id} className="sa-qd-question">
                   <div className="flex items-center gap-1">
-                    <form action={moveUp}>
+                    <form action={moveUp} data-allow-resubmit>
                       <button
                         type="submit"
                         disabled={i === 0}
@@ -169,7 +169,7 @@ export default async function ManageQuizPage({
                         &uarr;
                       </button>
                     </form>
-                    <form action={moveDown}>
+                    <form action={moveDown} data-allow-resubmit>
                       <button
                         type="submit"
                         disabled={i === quiz.questions.length - 1}

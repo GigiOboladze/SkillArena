@@ -266,7 +266,7 @@ async function run() {
 
   // A regular (non-super) admin can view and manage bug reports.
   await profileAdmin.goto(`${BASE}/admin`, { waitUntil: "networkidle" });
-  const navText = await profileAdmin.locator("header").innerText();
+  const navText = await profileAdmin.locator("aside.sa-sidebar").innerText();
   await assert(/Bug Reports/.test(navText), "admin nav should show a Bug Reports link with an open-count indicator");
   ok("admin nav shows the Bug Reports link");
 

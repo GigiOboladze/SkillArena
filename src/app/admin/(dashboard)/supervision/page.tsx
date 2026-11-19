@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getStaffWith } from "@/lib/staff-guard";
 import { ROLE_LABELS } from "@/lib/authz";
-import { requestNow } from "@/lib/time-ago";
+import { requestNow, schoolDate } from "@/lib/time-ago";
 import { studentScopeWhere } from "@/lib/scope";
 
 const WEEK_MS = 7 * 24 * 3600 * 1000;
@@ -97,7 +97,7 @@ export default async function SupervisionPage() {
               <span role="cell" className="sa-st-muted" data-label="Looks after">{looksAfter}</span>
               <span role="cell" data-label="Notes (7 days)">{weekBy.get(c.id)?._count._all ?? 0}</span>
               <span role="cell" data-label="Open follow-ups">{openBy.get(c.id)?._count._all ?? 0}</span>
-              <span role="cell" className="sa-st-muted" data-label="Last activity">{last ? last.toISOString().slice(0, 10) : "-"}</span>
+              <span role="cell" className="sa-st-muted" data-label="Last activity">{last ? schoolDate(last) : "-"}</span>
             </div>
           );
         })}
@@ -116,7 +116,7 @@ export default async function SupervisionPage() {
                   <Link href={`/admin/my-students/${n.student.id}`} className="sa-st-link">
                     {`${n.student.firstName} ${n.student.lastName}`.trim()}
                   </Link>{" "}
-                  · {n.createdAt.toISOString().slice(0, 10)}
+                  · {schoolDate(n.createdAt)}
                 </span>
               </div>
               <p className="line-clamp-2">{n.body}</p>

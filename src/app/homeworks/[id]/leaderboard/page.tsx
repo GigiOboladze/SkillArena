@@ -15,7 +15,7 @@ export default async function AdminLeaderboardPage({
 
   return (
     <div className="mx-auto max-w-lg">
-      <Link href={`/homeworks/${id}`} className="text-sm text-rahoot-red hover:underline">
+      <Link href={`/homeworks/${id}`} className="sa-back">
         &larr; Back to homework
       </Link>
       <h1 className="mt-2 text-2xl font-bold">{homework.title} - Leaderboard</h1>

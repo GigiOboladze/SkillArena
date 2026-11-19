@@ -141,6 +141,14 @@ type HootGameState = {
   // Set once the game finishes, to drop this entry after a grace period (see
   // FINISHED_STATE_TTL_MS).
   cleanupTimer: NodeJS.Timeout | null;
+  // Grading key for the question currently in QUESTION phase, captured once
+  // in startHootQuestion from the same DB read that builds the client
+  // payload. A game's questions/options are frozen once it leaves LOBBY
+  // (requireHootGameEditable in hootarena/actions.ts), so this cannot go
+  // stale mid-round - and it saves one DB round-trip per submitted answer.
+  currentAnswerKey: { questionId: string; validOptionIds: Set<string>; correctOptionIds: string[] } | null;
+  // Pending coalesced lobby broadcast (see scheduleHootLobbyBroadcast).
+  lobbyBroadcastTimer: NodeJS.Timeout | null;
 };
 
 const hootStates = new Map<string, HootGameState>();
@@ -203,6 +211,8 @@ function getOrCreateHootState(gameId: string): HootGameState {
       playerJoinSeq: new Map(),
       hostSocketIds: new Set(),
       cleanupTimer: null,
+      currentAnswerKey: null,
+      lobbyBroadcastTimer: null,
     };
     hootStates.set(gameId, state);
   }
@@ -225,6 +235,29 @@ app.prepare().then(() => {
     httpServer,
     { path: "/socket.io" }
   );
+
+  // Every client->server event in both namespaces takes one object payload,
+  // and the *:join events also take an ack callback. The handlers destructure
+  // the payload and call ack() unguarded, so a malformed or hand-crafted
+  // packet (null payload, missing ack) used to throw inside the handler -
+  // surfacing as uncaughtException/unhandledRejection noise in the server log
+  // (Next's global handler kept the process alive, but nothing should rely
+  // on that). Drop non-object payloads up front and give ack-style events a
+  // no-op ack when the client didn't send one. Legitimate clients are
+  // unaffected: they always send an object and, for joins, a callback.
+  const ACK_EVENTS = new Set(["player:join", "host:join", "lobby:join"]);
+  const guardPackets = (socket: Socket) => {
+    socket.use((packet, next) => {
+      const [event, payload] = packet as unknown[];
+      if (payload === null || typeof payload !== "object" || Array.isArray(payload)) return; // silently drop
+      if (ACK_EVENTS.has(String(event)) && typeof packet[packet.length - 1] !== "function") {
+        packet.push(() => {});
+      }
+      next();
+    });
+  };
+  io.on("connection", guardPackets);
+  io.of("/hootarena").on("connection", guardPackets);
 
   async function broadcastLobby(homeworkId: string) {
     const students = await prisma.student.findMany({
@@ -686,6 +719,21 @@ app.prepare().then(() => {
     hoot.to(`hoot:${gameId}`).emit("lobby:update", { players: list });
   }
 
+  // A class of 70 joining within a few seconds used to run one roster query
+  // and one room-wide roster broadcast PER join (70 queries, ~2,500 socket
+  // messages). Joins/disconnects landing within this window now share one
+  // trailing broadcast. The roster still always reflects the DB at send
+  // time, and totalPlayers is refreshed by the same flush.
+  const HOOT_LOBBY_COALESCE_MS = 150;
+  function scheduleHootLobbyBroadcast(gameId: string) {
+    const state = getOrCreateHootState(gameId);
+    if (state.lobbyBroadcastTimer) return;
+    state.lobbyBroadcastTimer = setTimeout(() => {
+      state.lobbyBroadcastTimer = null;
+      broadcastHootLobby(gameId).catch((err) => console.error("hootarena lobby broadcast failed", err));
+    }, HOOT_LOBBY_COALESCE_MS);
+  }
+
   async function startHootQuestion(gameId: string, index: number) {
     const state = getOrCreateHootState(gameId);
     if (state.timer) clearTimeout(state.timer);
@@ -715,6 +763,11 @@ app.prepare().then(() => {
     state.startedAt = payload.startedAt;
     state.answeredPlayerIds = new Set();
     state.currentQuestionPayload = payload;
+    state.currentAnswerKey = {
+      questionId: question.id,
+      validOptionIds: new Set(question.options.map((o) => o.id)),
+      correctOptionIds: question.options.filter((o) => o.isCorrect).map((o) => o.id),
+    };
 
     await prisma.hootGame.update({
       where: { id: gameId },
@@ -1084,7 +1137,7 @@ app.prepare().then(() => {
         socket.join(`hoot:${gameId}`);
 
         ack(true);
-        await broadcastHootLobby(gameId);
+        scheduleHootLobbyBroadcast(gameId);
         await restoreHootStateForSocket(socket, gameId, { isHost: false, playerId: player.id });
       } catch (err) {
         console.error("hootarena player:join failed", err);
@@ -1118,6 +1171,8 @@ app.prepare().then(() => {
         socket.join(`hoot:${gameId}`);
 
         ack(true);
+        // The host gets the roster immediately (it may have just reloaded
+        // the host screen); everyone else rides the coalesced broadcast.
         await broadcastHootLobby(gameId);
         await restoreHootStateForSocket(socket, gameId, { isHost: true });
       } catch (err) {
@@ -1186,16 +1241,27 @@ app.prepare().then(() => {
         const elapsedMs = Date.now() - (state.startedAt ?? Date.now());
         if (elapsedMs > HOOT_QUESTION_SECONDS * 1000 + 500) return;
 
-        const question = await prisma.hootQuestion.findUnique({
-          where: { id: questionId },
-          include: { options: true },
-        });
-        if (!question || question.gameId !== gameId) return;
+        let key = state.currentAnswerKey;
+        if (!key || key.questionId !== questionId) {
+          // Defensive fallback only - startHootQuestion always sets the key.
+          const question = await prisma.hootQuestion.findUnique({
+            where: { id: questionId },
+            include: { options: true },
+          });
+          if (!question || question.gameId !== gameId) return;
+          key = {
+            questionId,
+            validOptionIds: new Set(question.options.map((o) => o.id)),
+            correctOptionIds: question.options.filter((o) => o.isCorrect).map((o) => o.id),
+          };
+        }
+        // Re-check after the (possible) await above, exactly as before.
+        if (state.answeredPlayerIds.has(playerId)) return;
 
-        const validIds = new Set(question.options.map((o) => o.id));
-        const cleanSelection = [...new Set(selectedOptionIds)].filter((id) => validIds.has(id));
+        const validIds = key.validOptionIds;
+        const cleanSelection = [...new Set(Array.isArray(selectedOptionIds) ? selectedOptionIds : [])].filter((id) => validIds.has(id));
 
-        const correctOptionIds = question.options.filter((o) => o.isCorrect).map((o) => o.id);
+        const correctOptionIds = key.correctOptionIds;
         const isCorrect = isSelectionCorrect(cleanSelection, correctOptionIds);
         const pointsAwarded = computeHootPoints({ isCorrect, elapsedMs });
 
@@ -1217,10 +1283,13 @@ app.prepare().then(() => {
         ]);
 
         socket.emit("answer:you", { questionId, isCorrect, pointsAwarded });
-        hoot.to(`hoot:${gameId}`).emit("answer:count", {
-          answered: state.answeredPlayerIds.size,
-          total: state.totalPlayers,
-        });
+        // Only host screens render the live "N / M answered" counter, so it
+        // goes to host sockets only - room-wide it was N x N messages per
+        // round (~4,900 for a class of 70) that no player client listens to.
+        const countPayload = { answered: state.answeredPlayerIds.size, total: state.totalPlayers };
+        for (const hostSocketId of state.hostSocketIds) {
+          hoot.to(hostSocketId).emit("answer:count", countPayload);
+        }
       })().catch((err) => console.error("hootarena player:answer failed", err));
     });
 
@@ -1237,7 +1306,7 @@ app.prepare().then(() => {
       } else if (playerId && state.playerSockets.get(playerId) === socket.id) {
         state.playerSockets.delete(playerId);
         prisma.hootPlayer.update({ where: { id: playerId }, data: { connected: false } }).catch(() => {});
-        broadcastHootLobby(gameId).catch(() => {});
+        scheduleHootLobbyBroadcast(gameId);
       }
     });
   });

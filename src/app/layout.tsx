@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { ThemeInitScript } from "@/components/ThemeInitScript";
+import { DisclosureManager } from "@/components/DisclosureManager";
+import { SubmitGuard } from "@/components/SubmitGuard";
 import "./globals.css";
 
 // Geist is self-hosted (SIL OFL, see fonts/OFL.txt) rather than loaded via
@@ -53,6 +55,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col text-rahoot-ink">
         <ThemeInitScript />
+        <DisclosureManager />
+        <SubmitGuard />
         {children}
       </body>
     </html>

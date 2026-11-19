@@ -45,10 +45,18 @@ export function TabSwitchMonitor({
   }
 
   useEffect(() => {
-    async function reportDeparture() {
-      if (awayRef.current || failedRef.current) return;
-      awayRef.current = true;
+    // A reload or a navigation away from the quiz page also hides/blurs the
+    // page on its way out (Chrome fires visibilitychange -> "hidden" while
+    // unloading). Reporting that immediately counted every refresh as a tab
+    // switch - three refreshes could fail a student who never left. So a
+    // departure is confirmed only if the page is still alive a moment later:
+    // a real tab/app switch keeps the page around (the report fires), an
+    // unload fires `pagehide` first and cancels it.
+    const CONFIRM_MS = 400;
+    let pending: number | null = null;
+    let unloading = false;
 
+    async function sendDeparture() {
       const result = await reportTabSwitch(quizId);
       setCount(result.tabSwitchCount);
       if (result.failed) {
@@ -57,9 +65,18 @@ export function TabSwitchMonitor({
       }
     }
 
+    function reportDeparture() {
+      if (awayRef.current || failedRef.current || unloading) return;
+      awayRef.current = true;
+      pending = window.setTimeout(() => {
+        pending = null;
+        if (!unloading) void sendDeparture();
+      }, CONFIRM_MS);
+    }
+
     function onVisibilityChange() {
       if (document.hidden) {
-        void reportDeparture();
+        reportDeparture();
       } else {
         awayRef.current = false;
       }
@@ -67,7 +84,7 @@ export function TabSwitchMonitor({
 
     function onBlur() {
       if (document.visibilityState === "visible") {
-        void reportDeparture();
+        reportDeparture();
       }
     }
 
@@ -75,15 +92,37 @@ export function TabSwitchMonitor({
       awayRef.current = false;
     }
 
+    function onPageHide() {
+      unloading = true;
+      if (pending !== null) {
+        window.clearTimeout(pending);
+        pending = null;
+      }
+    }
+
+    function onPageShow(e: PageTransitionEvent) {
+      // Restored from the back/forward cache: the page is live again.
+      if (e.persisted) {
+        unloading = false;
+        awayRef.current = false;
+      }
+    }
+
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("blur", onBlur);
     window.addEventListener("focus", onFocus);
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
     return () => {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("blur", onBlur);
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
+      // Client-side navigation to another quiz screen unmounts this monitor;
+      // a departure not yet confirmed belongs to the old screen and is dropped.
+      if (pending !== null) window.clearTimeout(pending);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quizId]);
 
   // `maxAllowed` switches are tolerated; the next one fails the quiz. So the

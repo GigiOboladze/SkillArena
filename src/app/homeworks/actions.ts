@@ -12,7 +12,7 @@ import { checkRateLimit, getPublicFormRateLimitKey } from "@/lib/rate-limit";
 // creator-session.ts / homework-auth.ts), the same trust model the app
 // already uses for students.
 export async function createHomework(formData: FormData) {
-  const title = String(formData.get("title") || "").trim();
+  const title = String(formData.get("title") || "").replace(/\u0000/g, "").trim();
   const description = String(formData.get("description") || "").trim();
   // Only the two public modes are creatable here. The raw value used to be
   // cast without checking, so a hand-crafted request could create a "QUIZ"

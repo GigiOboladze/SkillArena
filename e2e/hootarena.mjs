@@ -180,7 +180,9 @@ async function run() {
   ok("a well-formed but nonexistent PIN is rejected with 'not found', not a crash");
   await junkPinPage.close();
 
-  await admin.waitForSelector("text=4", { timeout: 10000 });
+  // Scoped to the lobby's own "N players joined" counter: a bare text=4 also
+  // matched unrelated numbers elsewhere on the page (e.g. a nav count badge).
+  await admin.locator('span.ha-num[aria-live="polite"]', { hasText: /^4$/ }).first().waitFor({ timeout: 10000 });
   await admin.waitForSelector('button:has-text("Start game"):not([disabled])', { timeout: 10000 });
   ok("host sees 4 players and can start");
 

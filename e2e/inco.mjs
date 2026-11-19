@@ -35,7 +35,7 @@ async function run() {
   await superAdmin.locator('[aria-busy="true"]').waitFor({ state: "detached" });
   ok("super admin login");
 
-  const superNavText = await superAdmin.locator("header").innerText();
+  const superNavText = await superAdmin.locator("aside.sa-sidebar").innerText();
   await assert(superNavText.includes("INCO"), "super admin must see the INCO nav link");
   ok("INCO nav link shown to super admin");
 
@@ -57,7 +57,7 @@ async function run() {
   // The dashboard/admin areas stream behind a loading skeleton; wait for the real content.
   await regularAdmin.locator('[aria-busy="true"]').waitFor({ state: "detached" });
 
-  const regularNavText = await regularAdmin.locator("header").innerText();
+  const regularNavText = await regularAdmin.locator("aside.sa-sidebar").innerText();
   await assert(!regularNavText.includes("INCO"), "regular admin must not see an INCO nav link");
   ok("INCO nav link hidden from regular admin");
 

@@ -140,7 +140,12 @@ export async function submitQuizAttempt(quizId: string) {
   const answerByQuestion = new Map(answers.map((a) => [a.questionId, a]));
 
   let score = 0;
-  const updates = [];
+  // Grouped into (at most) two updateMany calls instead of one UPDATE per
+  // answered question - same rows, same isCorrect values, but a 10-question
+  // quiz submitted by a whole class at once now costs 2 statements per
+  // student instead of 10 against the small connection pool.
+  const correctAnswerIds: string[] = [];
+  const incorrectAnswerIds: string[] = [];
   for (const question of quiz.questions) {
     const correctOption = question.options.find((o) => o.isCorrect);
     const answer = answerByQuestion.get(question.id);
@@ -150,9 +155,7 @@ export async function submitQuizAttempt(quizId: string) {
     // a hardcoded literal here meant editing QUIZ_QUESTION_POINTS silently
     // changed nothing - a trap for whoever tunes the rules next.
     if (isCorrect) score += QUIZ_QUESTION_POINTS;
-    if (answer) {
-      updates.push(prisma.attemptAnswer.update({ where: { id: answer.id }, data: { isCorrect } }));
-    }
+    if (answer) (isCorrect ? correctAnswerIds : incorrectAnswerIds).push(answer.id);
   }
 
   // `totalQuestions` was snapshotted when the attempt started, but the score
@@ -165,6 +168,13 @@ export async function submitQuizAttempt(quizId: string) {
   // The status flip is conditional on still being IN_PROGRESS: if the 3rd
   // tab switch auto-failed this attempt after requireActiveAttempt read it,
   // the failure must stand rather than be overwritten with a score.
+  const updates = [];
+  if (correctAnswerIds.length) {
+    updates.push(prisma.attemptAnswer.updateMany({ where: { id: { in: correctAnswerIds } }, data: { isCorrect: true } }));
+  }
+  if (incorrectAnswerIds.length) {
+    updates.push(prisma.attemptAnswer.updateMany({ where: { id: { in: incorrectAnswerIds } }, data: { isCorrect: false } }));
+  }
   await prisma.$transaction([
     ...updates,
     prisma.quizAttempt.updateMany({

@@ -22,7 +22,7 @@ export default async function NewBugReportPage({
 
   return (
     <div className="mx-auto max-w-lg">
-      <Link href="/dashboard/bug-reports" className="text-sm text-rahoot-red hover:underline">
+      <Link href="/dashboard/bug-reports" className="sa-back">
         &larr; Back to bug reports
       </Link>
       <h1 className="mt-2 text-2xl font-bold">Report a Bug</h1>

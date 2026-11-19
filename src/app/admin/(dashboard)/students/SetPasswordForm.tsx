@@ -18,6 +18,8 @@ export function SetPasswordForm({
     <form
       action={action}
       className="flex flex-col gap-3"
+      // Its onSubmit can cancel (mismatch / confirm) - keep it re-submittable right away.
+      data-allow-resubmit
       onSubmit={(e) => {
         const form = e.currentTarget;
         const password = (form.elements.namedItem("password") as HTMLInputElement).value;

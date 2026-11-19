@@ -37,7 +37,7 @@ export default async function EditStudentPage({
 
   return (
     <div className="mx-auto max-w-4xl">
-      <Link href={`/admin/students/${student.id}`} className="text-sm text-rahoot-red hover:underline">
+      <Link href={`/admin/students/${student.id}`} className="sa-back">
         &larr; Back to {student.firstName}
       </Link>
       <h1 className="mt-2 text-2xl font-bold">

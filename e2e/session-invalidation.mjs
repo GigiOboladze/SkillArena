@@ -113,7 +113,8 @@ async function run() {
   await loginAs(pageC, username2, oldPassword);
   ok("scenario 2: student logged in before an admin-issued reset");
 
-  await admin.goto(`${BASE}/admin/students`, { waitUntil: "networkidle" });
+  // Paginated directory: search for the student so the row is on the page.
+  await admin.goto(`${BASE}/admin/students?q=${encodeURIComponent(username2)}`, { waitUntil: "networkidle" });
   // Several test students share the same display name ("Sess Test") - find
   // the row by its unique @username text, then click the name link inside it.
   const studentRow = main(admin).locator("li", { hasText: `@${username2}` });

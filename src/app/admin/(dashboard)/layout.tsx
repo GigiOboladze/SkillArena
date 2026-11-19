@@ -51,6 +51,23 @@ export default async function AdminDashboardLayout({
   }
   items.push({ href: "/admin/profile", label: "My Profile", icon: "user", shortLabel: "Profile" });
 
+  // Phone tab bar: the four destinations each role uses most (in this order
+  // of preference, among the items this role can actually see); everything
+  // else stays one tap away under "More". Purely presentational - the list
+  // above is already filtered by capability.
+  const MOBILE_PRIORITY = [
+    "/admin",
+    "/admin/students",
+    "/admin/my-students",
+    "/admin/supervision",
+    can(staff, "quizzes.manage") ? "/admin/quizzes" : "/admin/inco",
+    "/admin/hootarena",
+    "/admin/inco",
+    "/admin/leaderboard",
+  ];
+  const primaryHrefs = new Set(MOBILE_PRIORITY.filter((h) => items.some((i) => i.href === h)).slice(0, 4));
+  for (const item of items) item.primary = primaryHrefs.has(item.href);
+
   const roleLabel = ROLE_LABELS[staff.role];
   return (
     <div className="sa-shell">

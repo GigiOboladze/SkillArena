@@ -74,7 +74,8 @@ async function run() {
   ok("student A's own dashboard contains no trace of student B (no cross-account data leakage)");
 
   // ---------- Admin student-detail pages are properly isolated per student id ----------
-  await admin.goto(`${BASE}/admin/students`, { waitUntil: "networkidle" });
+  // Paginated directory: search for this run's two students so both rows are on the page.
+  await admin.goto(`${BASE}/admin/students?q=${encodeURIComponent(String(RUN_ID))}`, { waitUntil: "networkidle" });
   const rowA = main(admin).locator("li", { hasText: `@${userA}` });
   const hrefA = await rowA.locator("a").first().getAttribute("href");
   const rowB = main(admin).locator("li", { hasText: `@${userB}` });

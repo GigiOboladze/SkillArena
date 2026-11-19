@@ -31,6 +31,12 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
+      {
+        // Versioned, pre-resized brand assets (see ArenaPointIcon) - safe to
+        // cache forever because a change ships under a new file name.
+        source: "/brand/:file(.*\\.v\\d+\\.webp)",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
     ];
   },
 };

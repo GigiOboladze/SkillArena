@@ -5,6 +5,7 @@ import { getStaffWith } from "@/lib/staff-guard";
 import { incoScopeWhere } from "@/lib/scope";
 import { INCO_CATEGORY_LABELS, INCO_STATUS_LABELS } from "@/lib/inco-constants";
 import { updateIncoStatus, respondToInco } from "../actions";
+import { schoolDateTime } from "@/lib/time-ago";
 
 const STATUS_FLOW: Array<"NEW" | "IN_PROGRESS" | "RESOLVED"> = ["NEW", "IN_PROGRESS", "RESOLVED"];
 
@@ -27,14 +28,14 @@ export default async function IncoDetailPage({
 
   return (
     <div className="mx-auto max-w-2xl">
-      <Link href="/admin/inco" className="text-sm text-rahoot-red hover:underline">
+      <Link href="/admin/inco" className="sa-back">
         &larr; INCO-ში დაბრუნება
       </Link>
 
       <div className="card mt-4 p-6">
         <div className="flex items-center gap-2">
           <span className="badge bg-rahoot-red-light text-rahoot-red">{INCO_CATEGORY_LABELS[submission.category]}</span>
-          <span className="text-xs text-rahoot-muted">{submission.createdAt.toLocaleString()}</span>
+          <span className="text-xs text-rahoot-muted">{schoolDateTime(submission.createdAt)}</span>
         </div>
         <p className="mt-4 whitespace-pre-wrap text-lg">{submission.message}</p>
       </div>
@@ -61,7 +62,7 @@ export default async function IncoDetailPage({
         {submission.response && (
           <div className="mt-3 rounded-lg border border-rahoot-border p-4">
             <p className="text-xs uppercase tracking-wide text-rahoot-muted">
-              გაგზავნილი პასუხი {submission.respondedAt?.toLocaleString()}
+              გაგზავნილი პასუხი {submission.respondedAt ? schoolDateTime(submission.respondedAt) : ""}
             </p>
             <p className="mt-1 whitespace-pre-wrap">{submission.response}</p>
           </div>

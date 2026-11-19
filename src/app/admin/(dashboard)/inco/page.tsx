@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getStaffWith } from "@/lib/staff-guard";
 import { incoScopeWhere } from "@/lib/scope";
 import { INCO_CATEGORY_LABELS, INCO_STATUS_LABELS } from "@/lib/inco-constants";
+import { schoolDateTime } from "@/lib/time-ago";
 
 const STATUS_CLASS: Record<string, string> = {
   NEW: "badge-danger",
@@ -73,7 +74,7 @@ export default async function IncoInboxPage({
                       <span className="badge badge-neutral">{INCO_CATEGORY_LABELS[s.category]}</span>
                     </div>
                     <p className="mt-1 font-semibold">{preview}</p>
-                    <p className="mt-1 text-xs text-rahoot-muted">{s.createdAt.toLocaleString()}</p>
+                    <p className="mt-1 text-xs text-rahoot-muted">{schoolDateTime(s.createdAt)}</p>
                   </div>
                   <span className="btn btn-outline shrink-0 !py-1.5 !px-3 text-sm">ნახვა</span>
                 </Link>

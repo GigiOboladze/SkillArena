@@ -40,6 +40,20 @@ const SUITES = [
   ["student quiz experience + ArenaPoint coin", "e2e/quiz-experience.mjs"],
   ["admin hootarena list", "e2e/admin-hootarena-list.mjs"],
   ["question forms", "e2e/question-forms.mjs"],
+  ["hootarena concurrency (50 sockets)", "e2e/hootarena-concurrency.mjs"],
+  ["school-time formatting (unit)", "e2e/school-time.mjs"],
+  // Pre-demo QA suites (2026-11-19). Need the demo accounts from e2e/qa-seed.mjs
+  // + e2e/qa-seed-fixture-admins.mjs. The long viewport/theme sweep
+  // (e2e/qa-crawl.mjs, ~15 min) is run separately.
+  ["qa: auth edge cases", "e2e/qa-auth.mjs"],
+  ["qa: role x route matrix + isolation", "e2e/qa-rbac-matrix.mjs"],
+  ["qa: server actions replayed by lower roles", "e2e/qa-action-replay.mjs"],
+  ["qa: quiz attempt integrity", "e2e/qa-quiz-integrity.mjs"],
+  ["qa: anti-cheat false positives", "e2e/qa-anticheat.mjs"],
+  ["qa: double submit", "e2e/qa-double-submit.mjs"],
+  ["qa: hootarena join edge cases", "e2e/qa-hoot-join.mjs"],
+  ["qa: socket abuse", "e2e/qa-socket-abuse.mjs"],
+  ["qa: demo rehearsal", "e2e/qa-demo.mjs"],
 ];
 
 function run(file) {

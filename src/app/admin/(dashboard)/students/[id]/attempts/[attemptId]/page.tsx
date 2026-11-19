@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentAdmin } from "@/lib/session";
+import { schoolDateTime } from "@/lib/time-ago";
 
 export default async function StudentAttemptAnswersPage({
   params,
@@ -46,13 +47,13 @@ export default async function StudentAttemptAnswersPage({
 
   return (
     <div>
-      <Link href={`/admin/students/${id}`} className="text-sm text-rahoot-red hover:underline">
+      <Link href={`/admin/students/${id}`} className="sa-back">
         &larr; Back to {attempt.student.firstName} {attempt.student.lastName}
       </Link>
       <h1 className="mt-2 text-2xl font-bold">{attempt.homework.title}</h1>
       <p className="mt-1 text-sm text-rahoot-muted">
         @{attempt.student.username} &middot; Score {attempt.score} / {attempt.totalQuestions} &middot;{" "}
-        {(attempt.completedAt ?? attempt.startedAt).toLocaleString()}
+        {schoolDateTime(attempt.completedAt ?? attempt.startedAt)}
       </p>
 
       <ol className="mt-6 flex flex-col gap-2">

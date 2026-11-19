@@ -24,7 +24,10 @@ export {
 };
 
 function normalizeUsername(username: string) {
-  return username.trim().toLowerCase();
+  // NUL can't be stored or compared in a Postgres text column (error 22021),
+  // so a crafted login containing one used to crash the action with an error
+  // page instead of the normal "invalid credentials" response.
+  return username.replace(/\u0000/g, "").trim().toLowerCase();
 }
 
 /**

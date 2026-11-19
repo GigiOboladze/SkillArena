@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentStudent } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
+import { schoolLocaleString } from "@/lib/time-ago";
 
 const STATUS_INFO: Record<string, { label: string; cls: string }> = {
   OPEN: { label: "● Open", cls: "badge-neutral" },
@@ -51,11 +52,11 @@ export default async function StudentBugReportsPage({
                 <p className="font-semibold">{title}</p>
                 <div className="mt-2 flex items-center justify-between text-sm text-rahoot-muted">
                   <span>
-                    {report.createdAt.toLocaleDateString(undefined, {
+                    {schoolLocaleString(report.createdAt, {
                       month: "short",
                       day: "numeric",
                       year: "numeric",
-                    })}
+                    }, "en-US")}
                   </span>
                   <span className={`badge ${status.cls}`}>{status.label}</span>
                 </div>

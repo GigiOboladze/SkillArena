@@ -62,11 +62,10 @@ export default async function AdminQuizzesPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="sr-only">Quizzes</h1>
-
       {/* ---------------- Summary panel ---------------- */}
       <section className="sa-qz-hero">
         <div className="flex flex-wrap items-center justify-end gap-3">
+          <h1 className="sa-qz-title mr-auto">Quizzes</h1>
           {admin.role === "SUPER_ADMIN" && (
             <ProgramSelector programs={programs} currentProgramId={programId} basePath="/admin/quizzes" />
           )}
@@ -76,7 +75,7 @@ export default async function AdminQuizzesPage({
           </Link>
         </div>
 
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="sa-qz-stats mt-6 grid grid-cols-3 gap-2 sm:gap-4">
           <div className="sa-qz-stat">
             <span className="sa-qz-stat-icon is-violet">
               <IconQuiz className="h-8 w-8" />

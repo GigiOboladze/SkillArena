@@ -25,7 +25,7 @@ export default async function GradeHomeworkPage({
 
   return (
     <div className="mx-auto max-w-2xl">
-      <Link href={`/homeworks/${id}`} className="text-sm text-rahoot-red hover:underline">
+      <Link href={`/homeworks/${id}`} className="sa-back">
         &larr; Back to homework
       </Link>
       <h1 className="mt-2 text-2xl font-bold">{homework.title} - Grade answers</h1>

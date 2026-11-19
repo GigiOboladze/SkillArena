@@ -2299,8 +2299,8 @@ a.card:hover,
 .sa-pf2-glow {
   position: absolute;
   top: -3rem;
-  right: -2rem;
-  width: 26rem;
+  right: 0;
+  width: min(26rem, 60%);
   height: 20rem;
   border-radius: 50%;
   background: radial-gradient(closest-side, rgba(124, 92, 255, 0.4), transparent);
@@ -4809,8 +4809,8 @@ a.card:hover,
 @media (max-width: 1023.98px) {
   .sa-br-art {
     opacity: 0.35;
-    width: 18rem;
-    right: -3rem;
+    width: min(18rem, 45%);
+    right: 0;
     top: -1rem;
   }
 }
@@ -6922,7 +6922,7 @@ textarea.sa-st-input { resize: vertical; min-height: 96px; }
   padding: 18px clamp(16px, 4vw, 48px); border-bottom: 1px solid var(--qz-border);
 }
 .sa-quiz-brand { display: inline-flex; min-width: 0; }
-.sa-quiz-main { width: 100%; max-width: 1380px; margin: 0 auto; padding: clamp(20px, 4vw, 48px) clamp(14px, 3vw, 32px) 56px; flex: 1; display: flex; flex-direction: column; }
+.sa-quiz-main { width: 100%; max-width: 1380px; margin: 0 auto; padding: clamp(20px, 4vw, 48px) clamp(18px, 4vw, 32px) 56px; flex: 1; display: flex; flex-direction: column; }
 /* Intro and pre-submission review keep their structure; just a comfortable reading width. */
 .sa-quiz-main > :not(.sa-qt):not(.sa-qr):not(.sa-qa-review) { width: 100%; max-width: 42rem; margin-left: auto; margin-right: auto; }
 
@@ -7269,7 +7269,7 @@ textarea.sa-st-input { resize: vertical; min-height: 96px; }
 }
 .hc-title {
   margin-top: clamp(0.6rem, 1.6vh, 1rem);
-  font-size: clamp(2.4rem, 7vh, 4.25rem);
+  font-size: clamp(2rem, min(7vh, 10vw), 4.25rem);
   line-height: 1.05;
   font-weight: 800;
   letter-spacing: -0.025em;
@@ -7442,7 +7442,8 @@ textarea.sa-st-input { resize: vertical; min-height: 96px; }
     max-height: 34rem;
     align-self: center;
   }
-  .hc-art-img { max-width: 30rem; max-height: min(34rem, 62vh); width: auto; }
+  .hc-art-img { max-width: min(30rem, 100%); max-height: min(34rem, 62vh); width: auto; }
+  .hc-art { min-width: 0; }
 }
 @media (max-width: 639px) {
   .hc-feat { padding: 0 1rem; }
@@ -7473,3 +7474,441 @@ textarea.sa-st-input { resize: vertical; min-height: 96px; }
 }
 :root[data-theme="light"] .hc-feat-icon { background: #ffffff; border-color: #e6e4f2; }
 :root[data-theme="light"] .hc-feat { border-left-color: #e0ddef; }
+
+/* =====================================================================
+   Phone / tablet navigation: slim top bar + bottom tab bar for every
+   role, with a "More" sheet when a role has more sections than fit.
+   ===================================================================== */
+.sa-topbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 3.5rem;
+  padding: calc(0.4rem + env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) 0.4rem max(1rem, env(safe-area-inset-left));
+}
+@media (max-width: 1023.98px) {
+  .sa-shell:has(.sa-topbar.has-bottomnav) {
+    padding-top: calc(3.5rem + 1px + env(safe-area-inset-top));
+  }
+  .sa-tab {
+    min-height: 3rem;
+    font: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .sa-icon-btn {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+.sa-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(5, 4, 12, 0.6);
+  animation: sa-fade-in 0.18s ease-out both;
+}
+.sa-sheet {
+  width: min(100%, 34rem);
+  max-height: min(85dvh, 40rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.5rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  border-radius: 1.5rem 1.5rem 0 0;
+  background: var(--sa-sidebar);
+  border: 1px solid var(--sa-panel-border);
+  border-bottom: 0;
+  box-shadow: 0 -20px 50px rgba(0, 0, 0, 0.45);
+  animation: sa-sheet-up 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.sa-sheet-handle {
+  width: 2.5rem;
+  height: 0.3rem;
+  margin: 0.25rem auto 0.75rem;
+  border-radius: 999px;
+  background: var(--sa-panel-border);
+}
+.sa-sheet-user {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.25rem 0.25rem 0.85rem;
+  margin-bottom: 0.5rem;
+  border-bottom: 1px solid var(--sa-panel-border);
+}
+.sa-sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  gap: 0.4rem;
+}
+.sa-sheet-item {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 3.25rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.95rem;
+  background: var(--sa-inset);
+  border: 1px solid var(--sa-panel-border);
+  color: var(--rahoot-ink);
+  font-size: 0.92rem;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+.sa-sheet-item:hover {
+  border-color: var(--sa-panel-hover);
+}
+.sa-sheet-item.is-active {
+  border-color: transparent;
+  background: var(--sa-violet-grad);
+  color: #fff;
+}
+.sa-sheet-item:focus-visible {
+  outline: 2px solid var(--rahoot-red);
+  outline-offset: 2px;
+}
+.sa-sheet-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 0.7rem;
+  background: rgba(124, 92, 255, 0.14);
+  color: var(--rahoot-red);
+}
+.sa-sheet-item.is-active .sa-sheet-icon {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+.sa-sheet-logout {
+  margin-top: 0.6rem;
+  color: var(--rahoot-muted);
+}
+@keyframes sa-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes sa-sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sa-sheet,
+  .sa-sheet-backdrop {
+    animation: none;
+  }
+}
+
+/* =====================================================================
+   Responsive polish layer (applies across every role's pages)
+   ===================================================================== */
+
+/* One fluid page-title scale for the dashboard + admin areas, so headings
+   stop jumping between 1.5rem and 2.6rem from page to page and never
+   dominate a phone screen. Purpose-built heroes keep their own sizes. */
+.sa-main h1:not(.sr-only):not(.hc-title):not(.sa-qt-question):not(.sa-qr-title):not(.sa-qa-review-title):not([class*="ha-"]) {
+  font-size: clamp(1.55rem, 1.05rem + 1.9vw, 2.45rem);
+  line-height: 1.12;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  overflow-wrap: break-word;
+}
+.sa-main h1.sa-qn-title {
+  font-size: clamp(1.7rem, 1.1rem + 2.4vw, 2.8rem);
+}
+
+/* "← Back to ..." links: one style, and a real 44px touch target. */
+.sa-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  margin: -0.5rem 0 -0.25rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--rahoot-red);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.sa-back:hover {
+  color: var(--rahoot-ink);
+}
+.sa-back:focus-visible {
+  outline: 2px solid var(--rahoot-red);
+  outline-offset: 2px;
+  border-radius: 0.4rem;
+}
+
+/* File pickers: a styled button instead of the browser's raw control. */
+input[type="file"] {
+  max-width: 100%;
+  font-size: 0.9rem;
+  color: var(--rahoot-muted);
+}
+input[type="file"]::file-selector-button {
+  margin-right: 0.75rem;
+  padding: 0.55rem 1rem;
+  min-height: 2.5rem;
+  border: 1px solid var(--sa-panel-hover);
+  border-radius: 0.75rem;
+  background: rgba(124, 92, 255, 0.14);
+  color: var(--rahoot-ink);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+input[type="file"]::file-selector-button:hover {
+  background: rgba(124, 92, 255, 0.24);
+}
+
+/* Form controls: 16px+ text on phones so iOS never zooms into a field. */
+@media (max-width: 639.98px) {
+  .sa-main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+  .sa-main select,
+  .sa-main textarea,
+  .sa-quiz input,
+  .input {
+    font-size: max(16px, 1rem);
+  }
+}
+
+/* Popovers become bottom sheets on phones: thumb-reachable, never past the
+   screen edge, scrollable when tall. The dimmed backdrop is the <details>
+   element's own ::after, so tapping it closes the sheet (DisclosureManager). */
+@media (max-width: 639.98px) {
+  .sa-pop[open] > .sa-pop-panel {
+    position: fixed;
+    left: 0.75rem !important;
+    right: 0.75rem !important;
+    top: auto;
+    bottom: calc(0.75rem + env(safe-area-inset-bottom));
+    width: auto !important;
+    max-height: min(80dvh, 36rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    z-index: 81;
+    border-radius: 1.25rem;
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.5);
+    animation: sa-sheet-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .sa-pop[open]::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: rgba(5, 4, 12, 0.55);
+  }
+  .sa-pop[open] > summary {
+    position: relative;
+    z-index: 82;
+  }
+  .sa-menu-panel > a,
+  .sa-menu-panel > form > button,
+  .sa-menu-panel button.is-danger {
+    min-height: 2.75rem;
+  }
+}
+
+/* Touch targets that were under ~32px on phones. */
+@media (pointer: coarse), (max-width: 639.98px) {
+  .sa-hg-move button {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+  .sa-st-pager a,
+  .sa-st-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 0.5rem;
+  }
+  .sa-news-dots button {
+    position: relative;
+  }
+  .sa-news-dots button::before {
+    content: "";
+    position: absolute;
+    inset: -0.9rem -0.5rem;
+  }
+  .sa-mp-hobby {
+    min-height: 2.5rem;
+  }
+  .sa-menu > summary {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}
+
+/* The single data table (quiz results): cards on phones, every column kept. */
+.sa-rtable {
+  min-width: 640px;
+}
+@media (max-width: 639.98px) {
+  .sa-rtable {
+    min-width: 0;
+    border-spacing: 0;
+  }
+  .sa-rtable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .sa-rtable,
+  .sa-rtable tbody {
+    display: block;
+  }
+  .sa-rtable tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.35rem 0.75rem;
+    margin-bottom: 0.6rem;
+    padding: 0.85rem 1rem;
+  }
+  .sa-rtable td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0 !important;
+    min-width: 0;
+  }
+  .sa-rtable td[data-label="Student"] {
+    grid-column: 1;
+    font-size: 1rem;
+  }
+  .sa-rtable td[data-label="Status"] {
+    grid-column: 2;
+    justify-content: flex-end;
+  }
+  .sa-rtable td[data-label="Score"],
+  .sa-rtable td[data-label="Tab switches"],
+  .sa-rtable td[data-label="Reason"],
+  .sa-rtable td[data-label="Date"] {
+    grid-column: 1 / -1;
+    font-size: 0.85rem;
+  }
+  .sa-rtable td[data-label="Score"]::before,
+  .sa-rtable td[data-label="Tab switches"]::before,
+  .sa-rtable td[data-label="Reason"]::before,
+  .sa-rtable td[data-label="Date"]::before {
+    content: attr(data-label);
+    color: var(--rahoot-muted);
+    font-family: var(--font-sans), system-ui, sans-serif;
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+}
+
+
+/* Quiz-taking on phones: Previous / Next stay on screen (sticky to the
+   bottom of the question card) instead of sitting below the fold. */
+@media (max-width: 639.98px) {
+  .sa-qt-nav {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin: 20px calc(-1 * clamp(16px, 3.6vw, 56px)) calc(-1 * clamp(18px, 3.4vw, 48px));
+    padding: 12px clamp(16px, 3.6vw, 56px) calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--qz-border);
+    border-radius: 0 0 28px 28px;
+    background: color-mix(in srgb, var(--qz-bg) 88%, transparent);
+    backdrop-filter: blur(10px);
+  }
+  .sa-quiz-main:has(.sa-qt) {
+    padding-bottom: 0;
+  }
+}
+
+/* Quizzes overview: visible title, and the three counters as one compact
+   row on phones instead of three tall stacked cards. */
+.sa-main h1.sa-qz-title {
+  font-size: clamp(1.5rem, 1.1rem + 1.4vw, 2.1rem);
+}
+@media (max-width: 639.98px) {
+  .sa-qz-stats .sa-qz-stat {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.6rem;
+    padding: 0.85rem 0.8rem;
+    border-radius: 1rem;
+  }
+  .sa-qz-stats .sa-qz-stat-icon {
+    width: 2.4rem;
+    height: 2.4rem;
+    border-radius: 0.75rem;
+  }
+  .sa-qz-stats .sa-qz-stat-icon svg {
+    width: 1.3rem;
+    height: 1.3rem;
+  }
+  .sa-qz-stats .sa-qz-stat-label {
+    font-size: 0.75rem;
+  }
+  .sa-qz-stats .sa-qz-stat-value {
+    font-size: 1.5rem;
+    line-height: 1.1;
+  }
+}
+.sa-sheet-label {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+}
+
+/* Other back-link / breadcrumb / small-link variants: same 44px target. */
+.sa-mp-back,
+.hc-back {
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+}
+.sa-st-crumbs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+.sa-topbar-row > a {
+  min-height: 2.75rem;
+}
+@media (pointer: coarse), (max-width: 639.98px) {
+  .sa-mp-hobby {
+    min-height: 2.75rem;
+  }
+  .sa-rtable td[data-label="Student"] a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+  .sa-mp-link {
+    min-height: 2.75rem;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+@media (pointer: coarse), (max-width: 639.98px) {
+  .sa-mp-suggest {
+    min-height: 2.5rem;
+    padding-inline: 0.85rem;
+  }
+}
+@media (max-width: 639.98px) {
+  .sa-dash-stats .sa-stat-label {
+    font-size: 0.75rem;
+  }
+}
+
+/* SubmitGuard (src/components/SubmitGuard.tsx): a form whose submission is in
+   flight - its submit buttons show they are busy instead of looking clickable. */
+form[data-sa-pending] button[type="submit"],
+form[data-sa-pending] input[type="submit"] { cursor: progress; opacity: 0.7; }

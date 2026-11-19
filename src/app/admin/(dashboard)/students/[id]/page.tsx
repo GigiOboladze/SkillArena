@@ -33,6 +33,7 @@ import { ScheduleEntryFields } from "@/components/admin/students/ScheduleEntryFi
 import { ScheduleIcon } from "@/components/student/ScheduleIcon";
 import { MAX_SCHEDULE_ENTRIES, formatDays } from "@/lib/schedule";
 import type { StudentNoteKind } from "@/generated/prisma/client";
+import { schoolDate, schoolTime, schoolLocaleString } from "@/lib/time-ago";
 
 const STATUS_STYLES: Record<string, string> = {
   IN_PROGRESS: "badge-neutral",
@@ -64,18 +65,18 @@ const TABS = [
   { key: "schedule", label: "Schedule" },
 ] as const;
 
+// All in school time (Asia/Tbilisi), independent of the server's own zone.
 function formatWhen(date: Date, now: Date) {
-  const time = date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  if (date.toDateString() === now.toDateString()) return `Today, ${time}`;
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  if (date.toDateString() === yesterday.toDateString()) return `Yesterday, ${time}`;
-  const day = date.toLocaleDateString("en-US", {
+  const time = schoolTime(date);
+  const day = schoolDate(date);
+  if (day === schoolDate(now)) return `Today, ${time}`;
+  if (day === schoolDate(new Date(now.getTime() - 24 * 3600 * 1000))) return `Yesterday, ${time}`;
+  const label = schoolLocaleString(date, {
     month: "short",
     day: "numeric",
-    ...(date.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}),
-  });
-  return `${day}, ${time}`;
+    ...(day.slice(0, 4) !== schoolDate(now).slice(0, 4) ? { year: "numeric" } : {}),
+  }, "en-US");
+  return `${label}, ${time}`;
 }
 
 export default async function StudentProfilePage({ params, searchParams }: PageProps<"/admin/students/[id]">) {
@@ -159,7 +160,7 @@ export default async function StudentProfilePage({ params, searchParams }: PageP
 
   return (
     <div className="flex flex-col gap-5">
-      <Link href="/admin/students" className="inline-flex w-fit items-center gap-2 font-medium text-rahoot-ink hover:text-rahoot-red">
+      <Link href="/admin/students" className="sa-back">
         <span aria-hidden>&larr;</span> Back to Students
       </Link>
 

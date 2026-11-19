@@ -90,13 +90,17 @@ async function run() {
   ok("created one student in each program");
 
   // ---------- Cross-program student list isolation ----------
-  await feAdmin.goto(`${BASE}/admin/students`, { waitUntil: "networkidle" });
+  // The directory is paginated (12 per page, ranked by points), so a fresh
+  // 0-point student is not necessarily on page 1 - search by e2e-iso, which
+  // matches BOTH test students, so the isolation check stays meaningful.
+  const isoQuery = `e2e-iso-`;
+  await feAdmin.goto(`${BASE}/admin/students?q=${encodeURIComponent(isoQuery)}`, { waitUntil: "networkidle" });
   const feStudentsText = await main(feAdmin).innerText();
   await assert(feStudentsText.includes(feStudentUser), "Front-end admin should see their own student");
   await assert(!feStudentsText.includes(netStudentUser), "Front-end admin must not see the Networks student");
   ok("Front-end admin's student list excludes the Networks student");
 
-  await netAdmin.goto(`${BASE}/admin/students`, { waitUntil: "networkidle" });
+  await netAdmin.goto(`${BASE}/admin/students?q=${encodeURIComponent(isoQuery)}`, { waitUntil: "networkidle" });
   const netStudentsText = await main(netAdmin).innerText();
   await assert(netStudentsText.includes(netStudentUser), "Networks admin should see their own student");
   await assert(!netStudentsText.includes(feStudentUser), "Networks admin must not see the Front-end student");

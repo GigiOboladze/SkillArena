@@ -32,7 +32,7 @@ export default async function ProgramDetailPage({
   return (
     <div className="flex flex-col gap-8">
       <div>
-        <Link href="/admin/programs" className="text-sm text-rahoot-red hover:underline">
+        <Link href="/admin/programs" className="sa-back">
           &larr; Back to programs
         </Link>
         <h1 className="mt-2 text-2xl font-bold">{program.name}</h1>

@@ -48,7 +48,7 @@ export default async function NewQuizPage({
         </div>
       )}
 
-      <Link href="/admin/quizzes" className="sa-qn-back">
+      <Link href="/admin/quizzes" className="sa-back">
         &larr; Back to quizzes
       </Link>
       <h1 className="sa-qn-title">New quiz</h1>

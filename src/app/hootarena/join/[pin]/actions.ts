@@ -10,7 +10,7 @@ export async function joinHootGame(gameId: string, formData: FormData) {
   const game = await prisma.hootGame.findUnique({ where: { id: gameId } });
   if (!game) redirect("/hootarena?error=empty");
 
-  const username = String(formData.get("username") || "").trim().slice(0, 40);
+  const username = String(formData.get("username") || "").replace(/\u0000/g, "").trim().slice(0, 40);
   if (!username) redirect(`/hootarena/join/${game.pin}?error=name`);
   if (game.status === "FINISHED") redirect(`/hootarena/join/${game.pin}`);
 

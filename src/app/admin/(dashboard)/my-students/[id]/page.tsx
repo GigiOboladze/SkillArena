@@ -10,6 +10,7 @@ import { NOTE_META, WRITABLE_NOTE_KINDS } from "@/lib/note-meta";
 import { getProgramStudentStats, motivationLevel } from "@/lib/student-stats";
 import { parseHobbies } from "@/lib/hobbies";
 import { addStudentNote, completeFollowUp } from "../actions";
+import { schoolDate, schoolDateTime } from "@/lib/time-ago";
 
 const ERRORS: Record<string, string> = {
   empty: "Write something first.",
@@ -18,7 +19,7 @@ const ERRORS: Record<string, string> = {
 };
 
 function fmt(d: Date) {
-  return d.toISOString().slice(0, 16).replace("T", " ");
+  return schoolDateTime(d);
 }
 
 /** A student's profile as seen by a scoped staff role. 404 for any student outside the role's scope. */
@@ -207,7 +208,7 @@ export default async function ScopedStudentPage({ params, searchParams }: PagePr
                           <span className="sa-st-tone is-good">Follow-up done {fmt(n.followUpDoneAt).slice(0, 10)}</span>
                         ) : (
                           <>
-                            <span className="sa-st-tone is-medium">Follow up by {n.followUpAt.toISOString().slice(0, 10)}</span>
+                            <span className="sa-st-tone is-medium">Follow up by {schoolDate(n.followUpAt)}</span>
                             {canWrite && (
                               <form action={done}>
                                 <button type="submit" className="sa-st-link">

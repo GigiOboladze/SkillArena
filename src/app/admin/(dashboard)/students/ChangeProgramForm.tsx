@@ -14,6 +14,8 @@ export function ChangeProgramForm({
   return (
     <form
       action={action}
+      // Its onSubmit can cancel (confirm dialog) - keep it re-submittable right away.
+      data-allow-resubmit
       className="flex flex-wrap items-end gap-3"
       onSubmit={(e) => {
         const select = e.currentTarget.elements.namedItem("programId") as HTMLSelectElement;

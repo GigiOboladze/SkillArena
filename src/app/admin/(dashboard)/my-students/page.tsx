@@ -7,6 +7,7 @@ import { isFullAdmin, ROLE_LABELS } from "@/lib/authz";
 import { studentScopeWhere } from "@/lib/scope";
 import { getProgramStudentStats, motivationLevel } from "@/lib/student-stats";
 import type { Prisma } from "@/generated/prisma/client";
+import { schoolDate } from "@/lib/time-ago";
 
 const PAGE_SIZE = 30;
 
@@ -133,7 +134,7 @@ export default async function MyStudentsPage({ searchParams }: PageProps<"/admin
                 {open ? <span className="sa-st-tone is-medium">{open} open</span> : <span className="sa-st-muted">None</span>}
               </span>
               <span role="cell" className="sa-st-muted" data-label="Last note">
-                {s.studentNotes[0] ? s.studentNotes[0].createdAt.toISOString().slice(0, 10) : "-"}
+                {s.studentNotes[0] ? schoolDate(s.studentNotes[0].createdAt) : "-"}
               </span>
             </Link>
           );
