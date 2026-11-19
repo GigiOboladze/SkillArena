@@ -100,13 +100,16 @@ export function TabSwitchMonitor({
           ? `Final warning: one more detected switch will fail this quiz.`
           : `This quiz has failed due to excessive tab switching.`;
 
+  const level = count === 0 ? "" : count < maxAllowed ? "is-warning" : "is-danger";
   return (
-    <div className="flex flex-col items-end gap-1">
-      <span className="text-xs uppercase tracking-wide text-rahoot-muted">Tab switches</span>
-      <span className={`font-mono text-lg font-bold ${count > 0 ? "text-rahoot-red" : ""}`}>
-        {count} / {maxAllowed + 1}
+    <div className={`sa-qt-tabs ${level}`} role="status" aria-live="polite">
+      <span className="sa-qt-tabs-chip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.2 7.5 9.5 4.4-1.3 7.5-4.9 7.5-9.5V6L12 3Z" />
+        </svg>
+        Tab switches <strong>{count} / {maxAllowed + 1}</strong>
       </span>
-      {message && <p className="max-w-[16rem] text-right text-xs font-medium text-rahoot-red">{message}</p>}
+      {message && <p className="sa-qt-tabs-msg">{message}</p>}
     </div>
   );
 }

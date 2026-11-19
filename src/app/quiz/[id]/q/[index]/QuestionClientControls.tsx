@@ -2,22 +2,23 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useRef } from "react";
-import { QuizTimer } from "@/components/QuizTimer";
+import { QuizTimer, QuizTimerCard } from "@/components/QuizTimer";
 import { TabSwitchMonitor } from "@/components/TabSwitchMonitor";
 import { QUIZ_MAX_TAB_SWITCHES } from "@/lib/quiz-constants";
 
-export function QuestionClientControls({
-  quizId,
+/**
+ * The live per-question timer. When it reaches 0 it moves on to the next
+ * question (or the review step) exactly once - the server-side deadline is
+ * what actually locks the question; this only advances the UI.
+ */
+export function QuestionTimer({
   initialRemainingSeconds,
   expired,
   nextHref,
-  tabSwitchCount,
 }: {
-  quizId: string;
   initialRemainingSeconds: number;
   expired: boolean;
   nextHref: string;
-  tabSwitchCount: number;
 }) {
   const router = useRouter();
   const navigatedRef = useRef(false);
@@ -29,26 +30,17 @@ export function QuestionClientControls({
     router.refresh();
   }, [router, nextHref]);
 
+  return expired ? <QuizTimerCard seconds={0} /> : <QuizTimer initialRemainingSeconds={initialRemainingSeconds} onExpire={goNext} />;
+}
+
+/** Anti-cheat tab-switch counter; on failure it sends the student to their (failed) result. */
+export function QuestionTabSwitches({ quizId, tabSwitchCount }: { quizId: string; tabSwitchCount: number }) {
+  const router = useRouter();
   const goToResult = useCallback(() => {
     router.push(`/quiz/${quizId}/result`);
   }, [router, quizId]);
 
   return (
-    <div className="flex items-start justify-between gap-4">
-      {expired ? (
-        <div className="flex flex-col items-center">
-          <span className="text-xs uppercase tracking-wide text-rahoot-muted">Time remaining</span>
-          <span className="font-mono text-3xl font-black text-rahoot-red">0</span>
-        </div>
-      ) : (
-        <QuizTimer initialRemainingSeconds={initialRemainingSeconds} onExpire={goNext} />
-      )}
-      <TabSwitchMonitor
-        quizId={quizId}
-        initialCount={tabSwitchCount}
-        maxAllowed={QUIZ_MAX_TAB_SWITCHES}
-        onFailed={goToResult}
-      />
-    </div>
+    <TabSwitchMonitor quizId={quizId} initialCount={tabSwitchCount} maxAllowed={QUIZ_MAX_TAB_SWITCHES} onFailed={goToResult} />
   );
 }

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { prisma } from "@/lib/prisma";
 import { getHootPlayerForGame } from "@/lib/hootarena/player-session";
 import { HootPlayClient } from "./HootPlayClient";
 
@@ -8,5 +9,17 @@ export default async function HootArenaPlayPage({ params }: PageProps<"/hootaren
   const player = await getHootPlayerForGame(id);
   if (!player) redirect("/hootarena");
 
-  return <HootPlayClient gameId={id} playerId={player.id} clientToken={player.clientToken} username={player.username} />;
+  // Title + PIN are what the player already saw on the join screen - shown again in the lobby.
+  const game = await prisma.hootGame.findUnique({ where: { id }, select: { title: true, pin: true } });
+
+  return (
+    <HootPlayClient
+      gameId={id}
+      playerId={player.id}
+      clientToken={player.clientToken}
+      username={player.username}
+      gameTitle={game?.title ?? "HootArena"}
+      pin={game?.pin ?? ""}
+    />
+  );
 }

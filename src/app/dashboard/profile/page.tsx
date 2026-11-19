@@ -1,3 +1,4 @@
+import { ArenaPointIcon } from "@/components/ArenaPointIcon";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentStudent } from "@/lib/session";
@@ -155,10 +156,8 @@ export default async function StudentProfilePage({ searchParams }: PageProps<"/d
           </div>
           <div>
             <dt className="sa-mp-stat-icon">
-              <svg viewBox="0 0 24 24" className="h-9 w-9" aria-hidden>
-                <path d="m12 2.8 2.8 5.8 6.3.8-4.6 4.4 1.2 6.2L12 17l-5.7 3 1.2-6.2-4.6-4.4 6.3-.8L12 2.8Z" fill="currentColor" />
-              </svg>
-              <span className="sa-mp-stat-label">Total Points</span>
+              <ArenaPointIcon size={36} />
+              <span className="sa-mp-stat-label">ArenaPoints</span>
             </dt>
             <dd className="sa-mp-stat-value">{totalScore.toLocaleString()}</dd>
           </div>

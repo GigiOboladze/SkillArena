@@ -1,7 +1,9 @@
+import { ArenaPoints } from "@/components/ArenaPointIcon";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCurrentStudent } from "@/lib/session";
 import { getVisibleQuiz, getAttempt, QUIZ_QUESTION_TIME_LIMIT_SEC, QUIZ_MAX_TAB_SWITCHES } from "@/lib/quiz";
+import { QUIZ_QUESTION_POINTS } from "@/lib/quiz-constants";
 import { isStudentEligibleForQuiz } from "@/lib/subjects";
 import { startQuiz } from "./actions";
 import { Logo } from "@/components/Logo";
@@ -51,8 +53,8 @@ export default async function QuizStartPage({ params }: PageProps<"/quiz/[id]">)
           <strong>{total}</strong>
         </li>
         <li className="flex items-center justify-between">
-          <span className="text-rahoot-muted">Possible points</span>
-          <strong>{total}</strong>
+          <span className="text-rahoot-muted">Possible ArenaPoints</span>
+          <ArenaPoints value={total * QUIZ_QUESTION_POINTS} size="xs" className="font-bold" />
         </li>
         <li className="flex items-center justify-between">
           <span className="text-rahoot-muted">Time per question</span>

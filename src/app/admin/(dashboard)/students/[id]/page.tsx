@@ -1,3 +1,4 @@
+import { ArenaPointIcon } from "@/components/ArenaPointIcon";
 import { Select } from "@/components/ui/Select";
 import { NOTE_META } from "@/lib/note-meta";
 import Link from "next/link";
@@ -312,16 +313,13 @@ export default async function StudentProfilePage({ params, searchParams }: PageP
           </div>
         </div>
         <div className="sa-sp-stat">
-          <span className="sa-sp-stat-icon is-violet" aria-hidden>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6">
-              <path d="m12 4 8.5 4.5L12 13 3.5 8.5 12 4Z" />
-              <path d="m3.5 12.5 8.5 4.5 8.5-4.5M3.5 16.5 12 21l8.5-4.5" />
-            </svg>
+          <span className="sa-sp-stat-icon is-coin" aria-hidden>
+            <ArenaPointIcon size="lg" />
           </span>
           <div>
             <p className="sa-sp-stat-label">ArenaPoints</p>
             <span className="sa-sp-stat-value">
-              {(st?.points ?? 0).toLocaleString()} <span className="text-base font-semibold text-rahoot-muted">AP</span>
+              {(st?.points ?? 0).toLocaleString()}
             </span>
           </div>
         </div>

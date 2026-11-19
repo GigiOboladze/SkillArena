@@ -11,21 +11,27 @@ import type {
   HootYourAnswerResultPayload,
   HootKickedPayload,
 } from "@/lib/hootarena/socket-events";
-import { HootTop3 } from "@/components/HootLeaderboard";
-import { OptionGrid, OptionTile } from "@/components/AnswerTiles";
+import { ArenaArt, Avatar, Confetti, HootPill, HootStage, Podium, QuestionProgress, TimerRing } from "@/components/hootarena/ui";
+import { IconArrowLeft, IconCheck, IconClock, IconUsers, IconWifiOff, IconX, IconStar } from "@/components/hootarena/icons";
 
 type Phase = "connecting" | "lobby" | "question" | "reveal" | "leaderboard" | "finished" | "kicked";
+
+const LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
 
 export function HootPlayClient({
   gameId,
   playerId,
   clientToken,
   username,
+  gameTitle,
+  pin,
 }: {
   gameId: string;
   playerId: string;
   clientToken: string;
   username: string;
+  gameTitle: string;
+  pin: string;
 }) {
   const [phase, setPhase] = useState<Phase>("connecting");
   const [players, setPlayers] = useState<HootLobbyPlayer[]>([]);
@@ -38,6 +44,7 @@ export function HootPlayClient({
   const [timeLeft, setTimeLeft] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [kickReason, setKickReason] = useState<HootKickedPayload["reason"] | null>(null);
+  const [online, setOnline] = useState(true);
 
   useEffect(() => {
     const socket = getHootSocket();
@@ -53,6 +60,7 @@ export function HootPlayClient({
     // server-side), so calling it again here is exactly "ask the server for
     // the current authoritative state", not a fresh join.
     const join = () => {
+      setOnline(true);
       socket.emit("player:join", { gameId, playerId, clientToken }, (ok, err) => {
         if (!ok) {
           setError(err ?? "Could not join this game.");
@@ -61,9 +69,11 @@ export function HootPlayClient({
         setPhase((p) => (p === "connecting" ? "lobby" : p));
       });
     };
+    const onDisconnect = () => setOnline(false);
 
     if (socket.connected) join();
     socket.on("connect", join);
+    socket.on("disconnect", onDisconnect);
 
     const onLobby = ({ players }: { players: HootLobbyPlayer[] }) => setPlayers(players);
     const onQuestion = (q: HootClientQuestion) => {
@@ -72,6 +82,7 @@ export function HootPlayClient({
       setYourResult(null);
       setHasAnswered(false);
       setSelectedIds([]);
+      setTimeLeft(Math.max(0, Math.ceil(q.timeLimitSec - (Date.now() - q.startedAt) / 1000)));
       setPhase("question");
     };
     const onReveal = (r: HootRevealPayload) => {
@@ -105,6 +116,7 @@ export function HootPlayClient({
 
     return () => {
       socket.off("connect", join);
+      socket.off("disconnect", onDisconnect);
       socket.off("lobby:update", onLobby);
       socket.off("phase:question", onQuestion);
       socket.off("phase:reveal", onReveal);
@@ -134,7 +146,7 @@ export function HootPlayClient({
   }
 
   function tapOption(optionId: string) {
-    if (!question || hasAnswered) return;
+    if (!question || hasAnswered || timeLeft <= 0) return;
     if (question.type === "MULTIPLE_CHOICE") {
       setSelectedIds((prev) => (prev.includes(optionId) ? prev.filter((id) => id !== optionId) : [...prev, optionId]));
     } else {
@@ -143,155 +155,329 @@ export function HootPlayClient({
     }
   }
 
+  const titleChip = (
+    <span className="ha-chip ha-hide-sm" title={gameTitle}>
+      <span>
+        <span className="ha-chip-title">{gameTitle}</span>
+        <span className="ha-chip-sub">HootArena game</span>
+      </span>
+    </span>
+  );
+  const offlineBadge = !online ? (
+    <span className="ha-status ha-status-bad" role="status">
+      <IconWifiOff size={16} />
+      Reconnecting...
+    </span>
+  ) : null;
+  const stage = (children: React.ReactNode, opts?: { center?: boolean; live?: boolean; decor?: boolean }) => (
+    <HootStage
+      live={opts?.live}
+      decor={opts?.decor ?? true}
+      bodyClassName={opts?.center ? "ha-center" : ""}
+      right={
+        <>
+          {offlineBadge}
+          {titleChip}
+        </>
+      }
+    >
+      {children}
+    </HootStage>
+  );
+
   if (error) {
-    return (
-      <Centered>
-        <p className="font-semibold text-rahoot-red">{error}</p>
-        <Link href="/hootarena" className="btn btn-outline mt-4">
+    return stage(
+      <div className="ha-panel ha-result ha-result-bad">
+        <span className="ha-result-icon">
+          <IconX size={40} />
+        </span>
+        <p className="text-lg font-bold">{error}</p>
+        <Link href="/hootarena" className="ha-btn ha-btn-outline mt-2">
+          <IconArrowLeft />
           Back
         </Link>
-      </Centered>
+      </div>,
+      { center: true }
     );
   }
 
   if (phase === "kicked") {
-    return (
-      <Centered>
-        <p className="font-semibold text-rahoot-red">
+    return stage(
+      <div className="ha-panel ha-result ha-result-time">
+        <span className="ha-result-icon">
+          <IconWifiOff size={38} />
+        </span>
+        <p className="text-lg font-bold">
           {kickReason === "duplicate-session"
             ? "You joined this game from another device or tab, so this session was disconnected."
             : "You've been disconnected from this game."}
         </p>
-        <Link href="/hootarena" className="btn btn-outline mt-4">
+        <Link href="/hootarena" className="ha-btn ha-btn-outline mt-2">
+          <IconArrowLeft />
           Back
         </Link>
-      </Centered>
+      </div>,
+      { center: true }
     );
   }
 
   if (phase === "connecting") {
-    return (
-      <Centered>
-        <p className="text-rahoot-muted">Connecting...</p>
-      </Centered>
+    return stage(
+      <div className="flex flex-col items-center gap-3" role="status">
+        <span className="ha-spinner" style={{ width: "2.5rem", height: "2.5rem", borderWidth: 4, color: "var(--ha-violet)" }} />
+        <p className="ha-lead">Connecting to the arena...</p>
+      </div>,
+      { center: true }
     );
   }
 
   if (phase === "lobby") {
-    return (
-      <Centered>
-        <p className="text-sm font-bold uppercase tracking-wide text-rahoot-red">HootArena</p>
-        <h1 className="mt-2 text-2xl font-bold">You&apos;re in, {username}!</h1>
-        <p className="mt-1 text-rahoot-muted">Waiting for your teacher to start...</p>
-        <p className="mt-8 text-sm font-semibold text-rahoot-muted">
-          {players.length} player{players.length === 1 ? "" : "s"} in the lobby
-        </p>
-        <div className="mt-3 flex max-w-md flex-wrap justify-center gap-2">
-          {players.map((p) => (
-            <span key={p.playerId} className="badge bg-rahoot-red-light text-rahoot-red-dark">
-              {p.username}
-            </span>
-          ))}
+    return stage(
+      <div className="ha-lobby">
+        <div className="ha-lobby-head">
+          <span className="ha-hide-compact">
+            <HootPill />
+          </span>
+          <h1 className="ha-h1">
+            You&apos;re in the <span className="ha-accent">Arena!</span>
+          </h1>
+          <p className="ha-lead">Waiting for your teacher to start the game...</p>
+          <span className="ha-chip" style={{ borderColor: "var(--ha-border-strong)" }}>
+            <Avatar name={username} style={{ width: "1.8rem", height: "1.8rem", fontSize: "0.68rem" }} />
+            <span className="font-semibold">Playing as {username}</span>
+          </span>
         </div>
-      </Centered>
+
+        <div className="ha-lobby-grid">
+          <section className="ha-panel ha-panel-glow ha-lobby-code" aria-label="Game code">
+            <div className="ha-hide-sm ha-hide-compact" style={{ width: "min(100%, 15rem)" }} aria-hidden>
+              <ArenaArt />
+            </div>
+            <span className="ha-label">Game code</span>
+            <span className="ha-pin ha-accent">{pin}</span>
+            <span className="ha-show-sm ha-hide-compact font-semibold" style={{ overflowWrap: "anywhere" }}>
+              {gameTitle}
+            </span>
+            <div className="ha-lobby-wait" role="status">
+              <span className="ha-spinner" aria-hidden />
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span className="block font-bold">Host is preparing the game</span>
+                <span className="ha-muted ha-hide-compact block text-sm">The first question appears here automatically.</span>
+                <span className="ha-indeterminate mt-2 block" aria-hidden />
+              </span>
+            </div>
+          </section>
+
+          <section className="ha-panel ha-lobby-players" aria-label="Players in lobby">
+            <div className="ha-panel-head">
+              <span className="ha-count-icon">
+                <IconUsers size={22} />
+              </span>
+              <span>
+                <span className="ha-muted block text-sm font-semibold">Players in lobby</span>
+                <span className="block text-2xl font-extrabold ha-num" aria-live="polite">
+                  {players.length}
+                </span>
+              </span>
+            </div>
+            <ul className="ha-players ha-scroll" style={{ flex: 1 }}>
+              {players.map((p) => {
+                const you = p.playerId === playerId;
+                return (
+                  <li key={p.playerId} className={`ha-player ${you ? "ha-player-you" : ""}`}>
+                    <Avatar name={p.username} />
+                    <span className="ha-player-name">
+                      {p.username}
+                      {you && <span className="ha-you"> (You)</span>}
+                    </span>
+                    <span className="ha-dot" aria-hidden />
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        </div>
+      </div>
     );
   }
 
   if (phase === "question" && question) {
-    return (
-      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-6 py-8">
-        <div className="flex items-center justify-between text-sm font-bold text-rahoot-muted">
-          <span>
-            Question {question.index + 1} of {question.total}
-          </span>
-          <span className={timeLeft <= 5 ? "text-rahoot-red" : ""}>{timeLeft}s</span>
+    const isMulti = question.type === "MULTIPLE_CHOICE";
+    const locked = hasAnswered || timeLeft <= 0;
+    return stage(
+      <div className="ha-play">
+        <div className="ha-play-meta">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className="font-bold">
+              Question {question.index + 1} <span className="ha-muted">of {question.total}</span>
+            </span>
+            <QuestionProgress index={question.index} total={question.total} />
+          </div>
+          <TimerRing timeLeft={timeLeft} total={question.timeLimitSec} size="clamp(3.6rem, 10vh, 5.5rem)" stroke={9} />
         </div>
-        <h1 className="mt-3 text-center text-xl font-bold">{question.text}</h1>
 
-        <div className="mt-8">
-          <OptionGrid>
-            {question.options.map((opt) => (
-              <OptionTile
+        <div className="ha-panel ha-panel-glow ha-play-q ha-scroll">
+          <h1>{question.text}</h1>
+          {isMulti && !hasAnswered && <p className="ha-muted mt-1 text-sm font-semibold">Select every correct answer, then submit.</p>}
+        </div>
+
+        <div className={`ha-answers ha-play-answers ${question.options.some((o) => o.text.length > 38) ? "ha-answers-stack" : ""}`}>
+          {question.options.map((opt, i) => {
+            const selected = selectedIds.includes(opt.id);
+            const state = selected ? "ha-answer-selected" : locked ? "ha-answer-dimmed" : "";
+            return (
+              <button
                 key={opt.id}
+                type="button"
                 onClick={() => tapOption(opt.id)}
-                state={!hasAnswered ? (selectedIds.includes(opt.id) ? "selected" : "idle") : selectedIds.includes(opt.id) ? "selected" : "dimmed"}
+                disabled={locked}
+                aria-pressed={selected}
+                className={`ha-answer ${state}`}
               >
-                {opt.text}
-              </OptionTile>
-            ))}
-          </OptionGrid>
+                <span className="ha-answer-letter" aria-hidden>
+                  {LETTERS[i]}
+                </span>
+                <span className="ha-answer-text">{opt.text}</span>
+                {selected && (
+                  <span className="ha-answer-check" aria-hidden>
+                    <IconCheck size={22} />
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
-        {question.type === "MULTIPLE_CHOICE" && !hasAnswered && (
-          <button onClick={() => submitAnswer(selectedIds)} disabled={selectedIds.length === 0} className="btn btn-primary mt-6">
-            Submit Answer
-          </button>
-        )}
-
-        {hasAnswered && (
-          <p className="mt-4 text-center text-sm font-semibold text-rahoot-muted">
-            Locked in - waiting for the others...
-          </p>
-        )}
-      </main>
+        <div className="ha-play-foot">
+          {isMulti && !hasAnswered && (
+            <button
+              type="button"
+              onClick={() => submitAnswer(selectedIds)}
+              disabled={selectedIds.length === 0 || timeLeft <= 0}
+              className="ha-btn ha-btn-primary ha-btn-block"
+              style={{ maxWidth: "28rem" }}
+            >
+              Submit Answer
+            </button>
+          )}
+          {hasAnswered && (
+            <p className="ha-status" role="status" style={{ background: "var(--ha-violet-soft)", color: "var(--ha-violet-ink)", borderColor: "var(--ha-border-strong)" }}>
+              <IconCheck size={16} />
+              Locked in - waiting for the others...
+            </p>
+          )}
+          {!hasAnswered && timeLeft <= 0 && <p className="ha-status">Time&apos;s up - waiting for the reveal...</p>}
+        </div>
+      </div>,
+      { live: true }
     );
   }
 
   if (phase === "reveal" && reveal) {
-    return (
-      <Centered>
-        {yourResult ? (
-          <p className={`text-2xl font-black ${yourResult.isCorrect ? "text-green-600" : "text-rahoot-red"}`}>
-            {yourResult.isCorrect ? "Correct!" : "Not quite"}
-          </p>
-        ) : (
-          <p className="text-2xl font-black text-rahoot-muted">Time&apos;s up!</p>
-        )}
+    const kind = yourResult ? (yourResult.isCorrect ? "good" : "bad") : "time";
+    return stage(
+      <div className={`ha-panel ha-panel-glow ha-result ha-result-${kind}`} role="status" aria-live="polite">
+        <span className="ha-result-icon">
+          {kind === "good" ? <IconCheck size={44} /> : kind === "bad" ? <IconX size={42} /> : <IconClock size={42} />}
+        </span>
+        <p className="ha-result-title">{yourResult ? (yourResult.isCorrect ? "Correct!" : "Not quite") : "Time's up!"}</p>
         {yourResult && yourResult.pointsAwarded > 0 && (
-          <p className="mt-1 text-lg font-bold text-rahoot-red">+{yourResult.pointsAwarded} points</p>
+          <span className="ha-points">
+            <IconStar size={18} />+{yourResult.pointsAwarded} points
+          </span>
         )}
-        <p className="mt-6 text-sm text-rahoot-muted">
+        {yourResult && !yourResult.isCorrect && <p className="ha-muted">No points this round - the next question is a fresh chance.</p>}
+        {!yourResult && <p className="ha-muted">You didn&apos;t answer this one in time.</p>}
+        <p className="mt-3 text-sm font-semibold ha-muted ha-num">
           {reveal.answeredCount}/{reveal.totalPlayers} answered
         </p>
-        <p className="mt-6 text-sm text-rahoot-muted">Waiting for the leaderboard...</p>
-      </Centered>
+        <p className="ha-muted text-sm">Waiting for the leaderboard...</p>
+      </div>,
+      { center: true, live: true }
     );
   }
 
   if ((phase === "leaderboard" || phase === "finished") && standing) {
-    return (
-      <Centered>
-        {phase === "finished" ? (
-          <>
-            <p className="text-sm font-bold uppercase tracking-wide text-rahoot-red">Game over!</p>
-            <h1 className="mt-2 text-2xl font-bold">Your final score</h1>
-          </>
-        ) : (
-          <p className="text-sm font-bold uppercase tracking-wide text-rahoot-muted">Leaderboard so far</p>
-        )}
-        <p className="mt-2 text-4xl font-black">{standing.yourScore.toLocaleString()}</p>
-        {standing.youAreInTop3 && <p className="mt-1 text-sm font-semibold text-rahoot-red">You&apos;re in the top 3! 🎉</p>}
-        <div className="mt-6 w-full max-w-sm">
-          <p className="mb-2 text-sm font-bold uppercase tracking-wide text-rahoot-muted">Top 3</p>
-          <HootTop3 top3={standing.top3} />
+    const finished = phase === "finished";
+    const youKey = standing.youAreInTop3 ? standing.top3.find((e) => e.username === username)?.username : undefined;
+    return stage(
+      <>
+        {finished && <Confetti count={22} />}
+        <div className="ha-standing">
+          {finished ? (
+            <>
+              <span className="ha-hide-compact">
+                <HootPill>Game over!</HootPill>
+              </span>
+              <h1 className="ha-h2">
+                Your <span className="ha-accent">final score</span>
+              </h1>
+            </>
+          ) : (
+            <span className="ha-label">Leaderboard so far</span>
+          )}
+          <span className="ha-standing-score ha-gold-text">{standing.yourScore.toLocaleString()}</span>
+          <span className="ha-muted text-sm font-semibold">points{!finished && standing.pointsThisRound > 0 ? ` · +${standing.pointsThisRound} this round` : ""}</span>
+          {standing.youAreInTop3 && (
+            <span className="ha-points" style={{ fontSize: "1rem" }}>
+              You&apos;re in the top 3! 🎉
+            </span>
+          )}
+
+          {finished ? (
+            standing.top3.length > 0 ? (
+              <div className="w-full" style={{ marginTop: "0.5rem" }}>
+                <Podium entries={standing.top3.map((e) => ({ key: e.username, name: e.username, score: e.score }))} highlightKey={youKey} />
+              </div>
+            ) : (
+              <p className="ha-muted">No one scored this game.</p>
+            )
+          ) : (
+            <div className="w-full">
+              <p className="ha-label mb-2 text-left">Top 3</p>
+              {standing.top3.length === 0 ? (
+                <p className="ha-muted">No one has scored yet.</p>
+              ) : (
+                <ol className="ha-top3">
+                  {standing.top3.map((e, i) => (
+                    <li key={e.username} style={e.username === youKey ? { background: "rgba(139,92,246,.16)" } : undefined}>
+                      <span className="ha-rank-n">{i + 1}</span>
+                      <Avatar name={e.username} />
+                      <span className="ha-rank-name">
+                        {e.username}
+                        {e.username === youKey && <span className="ha-muted"> (You)</span>}
+                      </span>
+                      <span className="ha-rank-score">{e.score.toLocaleString()}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          )}
+
+          {!finished && (
+            <p className="ha-status" style={{ background: "var(--ha-violet-soft)", color: "var(--ha-violet-ink)", borderColor: "var(--ha-border-strong)" }}>
+              <span className="ha-spinner" aria-hidden />
+              Waiting for the next question...
+            </p>
+          )}
+          {finished && (
+            <Link href="/hootarena" className="ha-btn ha-btn-primary" style={{ minWidth: "min(100%, 18rem)" }}>
+              <IconArrowLeft />
+              Back to HootArena
+            </Link>
+          )}
         </div>
-        {phase === "leaderboard" && <p className="mt-6 text-sm text-rahoot-muted">Waiting for the next question...</p>}
-        {phase === "finished" && (
-          <Link href="/hootarena" className="btn btn-outline mt-8">
-            Back to HootArena
-          </Link>
-        )}
-      </Centered>
+      </>,
+      { center: false }
     );
   }
 
-  return (
-    <Centered>
-      <p className="text-rahoot-muted">Loading...</p>
-    </Centered>
+  return stage(
+    <div className="flex flex-col items-center gap-3" role="status">
+      <span className="ha-spinner" style={{ width: "2.5rem", height: "2.5rem", borderWidth: 4, color: "var(--ha-violet)" }} />
+      <p className="ha-lead">Loading...</p>
+    </div>,
+    { center: true }
   );
-}
-
-function Centered({ children }: { children: React.ReactNode }) {
-  return <main className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">{children}</main>;
 }

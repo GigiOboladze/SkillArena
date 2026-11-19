@@ -37,6 +37,7 @@ const SUITES = [
   ["admin bug reports page", "e2e/admin-bug-reports-page.mjs"],
   ["staff roles + access", "e2e/staff-roles.mjs"],
   ["dropdowns (every page, every role)", "e2e/dropdowns.mjs"],
+  ["student quiz experience + ArenaPoint coin", "e2e/quiz-experience.mjs"],
   ["admin hootarena list", "e2e/admin-hootarena-list.mjs"],
   ["question forms", "e2e/question-forms.mjs"],
 ];

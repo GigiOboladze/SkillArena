@@ -1,5 +1,6 @@
-import Link from "next/link";
-import { Logo } from "@/components/Logo";
+import { ArenaArt, HootPill, HootStage } from "@/components/hootarena/ui";
+import { PendingSubmit } from "@/components/hootarena/client";
+import { IconArrowRight } from "@/components/hootarena/icons";
 import { goToHootPin } from "./actions";
 
 export default async function HootArenaEntryPage({
@@ -9,16 +10,22 @@ export default async function HootArenaEntryPage({
   const hasError = params?.error === "empty";
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center px-6 py-16">
-      <div className="w-full max-w-sm text-center">
-        <Link href="/" className="inline-block">
-          <Logo size={44} priority className="mx-auto" />
-        </Link>
-        <h1 className="mt-6 text-2xl font-bold">Enter the Game PIN</h1>
-        <p className="mt-1 text-sm text-rahoot-muted">Your teacher shows this next to the QR code.</p>
+    <HootStage bodyClassName="ha-join">
+      <div className="ha-join-main">
+        <span className="ha-hide-compact">
+          <HootPill />
+        </span>
+        <h1 className="ha-h1">
+          Enter the <span className="ha-accent">Game PIN</span>
+        </h1>
+        <p className="ha-lead">Your teacher shows it on the big screen, next to the QR code.</p>
 
-        <form action={goToHootPin} className="mt-8 flex flex-col gap-3">
+        <form action={goToHootPin} className="ha-panel ha-panel-glow ha-join-card">
+          <label htmlFor="ha-pin-input" className="ha-label" style={{ textAlign: "center" }}>
+            Game PIN
+          </label>
           <input
+            id="ha-pin-input"
             name="pin"
             required
             autoFocus
@@ -27,15 +34,27 @@ export default async function HootArenaEntryPage({
             maxLength={6}
             minLength={6}
             autoComplete="off"
+            enterKeyHint="go"
             placeholder="123456"
-            className="input text-center text-3xl font-black tracking-[0.3em]"
+            className="ha-input ha-pin"
+            style={{ paddingLeft: "1.2rem", textAlign: "center", fontSize: "clamp(1.6rem, 6vw, 2.4rem)", letterSpacing: "0.3em" }}
+            aria-invalid={hasError || undefined}
+            aria-describedby={hasError ? "ha-pin-error" : undefined}
           />
-          {hasError && <p className="text-sm font-medium text-rahoot-red">Please enter the 6-digit Game PIN.</p>}
-          <button type="submit" className="btn btn-primary">
+          {hasError && (
+            <p id="ha-pin-error" className="ha-error" role="alert">
+              Please enter the 6-digit Game PIN.
+            </p>
+          )}
+          <PendingSubmit pendingLabel="Finding game...">
             Continue
-          </button>
+            <IconArrowRight size={22} />
+          </PendingSubmit>
         </form>
       </div>
-    </main>
+      <div className="ha-art" aria-hidden>
+        <ArenaArt />
+      </div>
+    </HootStage>
   );
 }

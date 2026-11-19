@@ -1,3 +1,4 @@
+import { ArenaPointIcon, ArenaPoints } from "@/components/ArenaPointIcon";
 import type React from "react";
 import Link from "next/link";
 import { Avatar } from "./Avatar";
@@ -6,7 +7,6 @@ import {
   IconBolt,
   IconCheck,
   IconClock,
-  IconStar,
   IconTrophy,
   IconX,
 } from "./Icons";
@@ -289,11 +289,11 @@ export function DashboardView(p: DashboardViewProps) {
       {/* ---------------- Stats ---------------- */}
       <section className="sa-dash-stats grid grid-cols-1 gap-4 sm:grid-cols-3" aria-label="Your stats">
         <div className="sa-stat">
-          <span className="sa-stat-icon is-gold">
-            <IconStar className="h-6 w-6" />
+          <span className="sa-stat-icon is-coin">
+            <ArenaPointIcon size="lg" />
           </span>
           <div className="min-w-0">
-            <p className="sa-stat-label">Total points</p>
+            <p className="sa-stat-label">ArenaPoints</p>
             <div className="flex flex-wrap items-baseline gap-x-2.5">
               <span className="sa-stat-value">{p.totalScore.toLocaleString()}</span>
               <Delta value={p.pointsThisWeek} suffix="this week" />
@@ -365,7 +365,7 @@ export function DashboardView(p: DashboardViewProps) {
             </section>
           )}
 
-          <section>
+          <section id="quizzes" className="scroll-mt-24">
             <h2 className="sa-section-title">
               <IconBolt className="h-5 w-5 text-[#f5b82e]" />
               Available quizzes
@@ -455,7 +455,7 @@ export function DashboardView(p: DashboardViewProps) {
                           a.points > 0 ? "text-[var(--badge-success-text)]" : "text-rahoot-muted"
                         }`}
                       >
-                        +{a.points} points
+                        <ArenaPoints value={`+${a.points}`} size="xs" />
                       </p>
                     </div>
                     <span className="shrink-0 text-[11px] text-rahoot-muted">{a.ago}</span>
@@ -490,7 +490,7 @@ export function DashboardView(p: DashboardViewProps) {
                       {s.firstName} {s.lastName}
                       {s.studentId === p.studentId && <span className="ml-1 text-rahoot-red">(you)</span>}
                     </span>
-                    <span className="text-sm font-black tabular-nums">{s.totalScore.toLocaleString()}</span>
+                    <ArenaPoints value={s.totalScore} size="xs" className="text-sm font-black" />
                   </li>
                 ))}
               </ul>

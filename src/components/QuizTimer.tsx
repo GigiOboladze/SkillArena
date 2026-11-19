@@ -27,20 +27,27 @@ export function QuizTimer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seconds]);
 
-  const critical = seconds <= 10;
-  const warning = seconds <= 30 && !critical;
+  return <QuizTimerCard seconds={Math.max(0, seconds)} />;
+}
 
+function mmss(total: number) {
+  const m = Math.floor(total / 60);
+  const sec = total % 60;
+  return `${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+}
+
+/** The "Time Remaining 01:32" card. Also used on its own (at 0) once a question's time has run out. */
+export function QuizTimerCard({ seconds }: { seconds: number }) {
+  const state = seconds <= 0 ? "is-expired" : seconds <= 10 ? "is-critical" : seconds <= 30 ? "is-warning" : "";
   return (
-    <div
-      className={`flex flex-col items-center ${critical ? "text-rahoot-red" : warning ? "text-skillarena-accent" : ""}`}
-    >
-      <span className="text-xs uppercase tracking-wide text-rahoot-muted">Time remaining</span>
-      <span
-        className={`font-mono text-3xl font-black tabular-nums transition-transform ${
-          critical ? "animate-pulse scale-110" : warning ? "scale-105" : ""
-        }`}
-      >
-        {Math.max(0, seconds)}
+    <div className={`sa-qt-timer ${state}`} role="timer" aria-live="off" aria-label={`Time remaining ${seconds} seconds`}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="sa-qt-timer-icon" aria-hidden>
+        <circle cx="12" cy="13.5" r="7.5" />
+        <path d="M12 9.5v4l2.5 1.6M9.5 2.5h5M12 2.5V6M18.4 6.6l1.3-1.3" />
+      </svg>
+      <span className="flex flex-col leading-none">
+        <span className="sa-qt-timer-label">Time Remaining</span>
+        <span className="sa-qt-timer-value">{mmss(seconds)}</span>
       </span>
     </div>
   );

@@ -2,8 +2,14 @@ import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import { getCurrentStudent } from "@/lib/session";
 import { getVisibleQuiz, getAttempt, getOrCreateAttemptAnswer, remainingSeconds } from "@/lib/quiz";
+import { QUIZ_QUESTION_POINTS } from "@/lib/quiz-constants";
+import { prisma } from "@/lib/prisma";
+import { ArenaPointIcon } from "@/components/ArenaPointIcon";
 import { selectAnswer } from "../../actions";
-import { QuestionClientControls } from "./QuestionClientControls";
+import { QuestionTabSwitches, QuestionTimer } from "./QuestionClientControls";
+
+/** At most this many progress segments; longer quizzes get a continuous bar. */
+const MAX_SEGMENTS = 20;
 
 export default async function QuizQuestionPage({
   params,
@@ -25,32 +31,86 @@ export default async function QuizQuestionPage({
   }
 
   const question = quiz.questions[index];
-  const attemptAnswer = await getOrCreateAttemptAnswer(attempt.id, question.id);
+  // Context line (program · group) - display only.
+  const [attemptAnswer, subject, membership] = await Promise.all([
+    getOrCreateAttemptAnswer(attempt.id, question.id),
+    quiz.subjectId
+      ? prisma.subject.findUnique({ where: { id: quiz.subjectId }, select: { name: true, program: { select: { name: true } } } })
+      : null,
+    quiz.subjectId
+      ? prisma.studentSubjectGroup.findFirst({
+          where: { studentId: student.id, subjectId: quiz.subjectId },
+          select: { group: { select: { name: true } } },
+        })
+      : null,
+  ]);
   const remaining = remainingSeconds(attemptAnswer.deadlineAt);
   const expired = remaining <= 0;
 
   const isLast = index === total - 1;
   const nextHref = isLast ? `/quiz/${id}/review` : `/quiz/${id}/q/${index + 1}`;
+  const position = index + 1;
+  const percent = Math.round((position / total) * 100);
+  const segmented = total <= MAX_SEGMENTS;
+  const context = [subject?.program.name, membership?.group?.name ?? subject?.name].filter(Boolean).join(" · ");
 
   return (
-    <div className="flex w-full flex-1 flex-col">
-      <p className="text-center text-sm font-bold uppercase tracking-wide text-rahoot-red">
-        Question {index + 1} of {total}
-      </p>
+    <article className="sa-qt" aria-labelledby="sa-qt-question">
+      <header className="sa-qt-head">
+        <span className="sa-qt-subject-icon" aria-hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+            <path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4.5l-3 15" />
+          </svg>
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="sa-qt-title">{quiz.title}</p>
+          {context && <p className="sa-qt-context">{context}</p>}
+        </div>
+        <div className="sa-qt-reward">
+          <ArenaPointIcon size="md" />
+          <span className="flex flex-col leading-tight">
+            <strong>
+              +{QUIZ_QUESTION_POINTS} ArenaPoint{QUIZ_QUESTION_POINTS === 1 ? "" : "s"}
+            </strong>
+            <small>per correct answer</small>
+          </span>
+        </div>
+      </header>
 
-      <div className="mt-4">
-        <QuestionClientControls
-          quizId={id}
-          initialRemainingSeconds={remaining}
-          expired={expired}
-          nextHref={nextHref}
-          tabSwitchCount={attempt.tabSwitchCount}
-        />
+      <div className="sa-qt-progress">
+        <div className="sa-qt-progress-main">
+          <span className="sa-qt-progress-label">
+            Question {position} of {total}
+          </span>
+          <div
+            className="sa-qt-bar"
+            role="progressbar"
+            aria-label="Quiz progress"
+            aria-valuemin={1}
+            aria-valuemax={total}
+            aria-valuenow={position}
+            aria-valuetext={`Question ${position} of ${total}`}
+          >
+            {segmented ? (
+              Array.from({ length: total }, (_, i) => <span key={i} className={i < position ? "is-done" : ""} />)
+            ) : (
+              <span className="is-done sa-qt-bar-fill" style={{ width: `${percent}%` }} />
+            )}
+          </div>
+          <span className="sa-qt-progress-pct">{percent}%</span>
+        </div>
+        <span className="sa-qt-divider" aria-hidden />
+        <QuestionTimer initialRemainingSeconds={remaining} expired={expired} nextHref={nextHref} />
       </div>
 
-      <h1 className="mt-6 text-center text-xl font-bold">{question.text}</h1>
+      <h1 id="sa-qt-question" className="sa-qt-question">
+        <span className="sa-qt-num" aria-hidden>
+          {position}
+        </span>
+        <span>{question.text}</span>
+      </h1>
 
-      <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="sa-qt-options" role="group" aria-label="Answers">
         {question.options.map((option) => {
           const selected = attemptAnswer.selectedOptionId === option.id;
           const action = selectAnswer.bind(null, id, question.id, option.id);
@@ -60,13 +120,10 @@ export default async function QuizQuestionPage({
                 type="submit"
                 disabled={expired}
                 aria-pressed={selected}
-                className={`flex min-h-16 w-full items-center justify-center rounded-2xl border-2 p-4 text-center font-bold transition-all duration-150 ease-out sm:min-h-20 ${
-                  selected
-                    ? "border-rahoot-red bg-rahoot-red text-[color:var(--on-primary)] shadow-lg"
-                    : "border-rahoot-red bg-rahoot-surface text-rahoot-red"
-                } ${expired ? "cursor-not-allowed opacity-40" : "cursor-pointer hover:bg-rahoot-red-light active:scale-95"}`}
+                className={`sa-qt-option${selected ? " is-selected" : ""}`}
               >
-                <span className="text-sm leading-snug sm:text-base">{option.text}</span>
+                <span className="sa-qt-radio" aria-hidden />
+                <span className="sa-qt-option-text">{option.text}</span>
               </button>
             </form>
           );
@@ -74,23 +131,30 @@ export default async function QuizQuestionPage({
       </div>
 
       {expired && (
-        <p className="mt-4 text-center text-sm font-medium text-rahoot-red">
-          Time&apos;s up for this question - it&apos;s locked in.
+        <p className="sa-qt-expired" role="status">
+          Time&apos;s up for this question - your answer is locked in.
         </p>
       )}
 
-      <div className="mt-8 flex items-center justify-between">
+      <footer className="sa-qt-nav">
         {index > 0 ? (
-          <Link href={`/quiz/${id}/q/${index - 1}`} className="btn btn-outline">
+          <Link href={`/quiz/${id}/q/${index - 1}`} className="sa-qt-btn is-ghost">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M19 12H5M11 6l-6 6 6 6" />
+            </svg>
             Previous
           </Link>
         ) : (
-          <span />
+          <span className="sa-qt-nav-spacer" />
         )}
-        <Link href={nextHref} className="btn btn-primary">
+        <QuestionTabSwitches quizId={id} tabSwitchCount={attempt.tabSwitchCount} />
+        <Link href={nextHref} className="sa-qt-btn is-primary">
           {isLast ? "Review answers" : "Next"}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
         </Link>
-      </div>
-    </div>
+      </footer>
+    </article>
   );
 }

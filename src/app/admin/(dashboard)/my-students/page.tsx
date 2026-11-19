@@ -1,3 +1,4 @@
+import { ArenaPoints } from "@/components/ArenaPointIcon";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -123,7 +124,7 @@ export default async function MyStudentsPage({ searchParams }: PageProps<"/admin
                 {s.cohortMembership?.cohort.name ?? "-"}
               </span>
               <span role="cell" data-label="ArenaPoints">
-                {st?.points ?? 0}
+                <ArenaPoints value={st?.points ?? 0} size="xs" />
               </span>
               <span role="cell" data-label="Motivation">
                 {level ? <span className={`sa-st-tone is-${level.tone}`}>{s.motivation}% · {level.label}</span> : <span className="sa-st-muted">-</span>}

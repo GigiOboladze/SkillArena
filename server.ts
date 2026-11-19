@@ -746,7 +746,7 @@ app.prepare().then(() => {
     });
     if (!question) return null;
 
-    const responses = await prisma.hootResponse.findMany({ where: { questionId }, select: { selectedOptionIds: true } });
+    const responses = await prisma.hootResponse.findMany({ where: { questionId }, select: { selectedOptionIds: true, isCorrect: true } });
     const counts = new Map<string, number>();
     for (const opt of question.options) counts.set(opt.id, 0);
     for (const r of responses) {
@@ -773,6 +773,10 @@ app.prepare().then(() => {
       text: question.text,
       options,
       answeredCount,
+      // Straight from each stored response's server-graded isCorrect - the
+      // only way to count correct players for MULTIPLE_CHOICE (all-or-nothing),
+      // where per-option counts can't say who got the whole set right.
+      correctCount: responses.filter((r) => r.isCorrect).length,
       unansweredCount: Math.max(0, totalPlayers - answeredCount),
       totalPlayers,
     };
@@ -934,9 +938,12 @@ app.prepare().then(() => {
       // replay their stored result so the UI correctly shows "locked in"
       // instead of re-presenting answerable tiles (spec: reconnect must land
       // back in the right phase, respecting an already-submitted answer).
-      if (!identity.isHost && state.status === "QUESTION" && state.currentQuestionPayload) {
+      // Same during REVEAL: a student refreshing on the reveal screen must see
+      // their own "Correct!/Not quite", not a false "Time's up!".
+      const currentQuestionId = state.currentQuestionPayload?.questionId ?? state.lastRevealPayload?.questionId;
+      if (!identity.isHost && currentQuestionId) {
         const response = await prisma.hootResponse.findUnique({
-          where: { playerId_questionId: { playerId: identity.playerId, questionId: state.currentQuestionPayload.questionId } },
+          where: { playerId_questionId: { playerId: identity.playerId, questionId: currentQuestionId } },
         });
         if (response) {
           socket.emit("answer:you", {

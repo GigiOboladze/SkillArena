@@ -1,3 +1,4 @@
+import { ArenaPointIcon, ArenaPoints } from "@/components/ArenaPointIcon";
 import type { ReactNode } from "react";
 import type { CumulativeLeaderboardEntry } from "@/lib/quiz";
 import { Avatar } from "./Avatar";
@@ -50,7 +51,7 @@ export function LeaderboardView({
             </div>
             <div className="sa-chip">
               <span className="sa-chip-label">Your points</span>
-              <span className="sa-chip-value text-[var(--skillarena-accent)]">{you.totalScore.toLocaleString()}</span>
+              <ArenaPoints value={you.totalScore} size="sm" className="sa-chip-value text-[var(--skillarena-accent)]" />
             </div>
           </div>
         )}
@@ -83,7 +84,7 @@ export function LeaderboardView({
                       <span className="sa-podium-name">
                         {e.firstName} {e.lastName.charAt(0)}.
                       </span>
-                      <span className="sa-podium-points">{e.totalScore.toLocaleString()} pts</span>
+                      <ArenaPoints value={e.totalScore} size="xs" className="sa-podium-points" />
                     </div>
                     <div className="sa-podium-block">
                       <span className="sa-podium-top" aria-hidden />
@@ -145,7 +146,7 @@ export function LeaderboardView({
                       </p>
                     </div>
                     <span className="sa-score-pill">
-                      <i className="sa-ico sa-ico-star" />
+                      <ArenaPointIcon size="xs" />
                       {e.totalScore.toLocaleString()}
                     </span>
                   </li>

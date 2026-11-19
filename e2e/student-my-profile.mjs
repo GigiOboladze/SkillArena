@@ -43,7 +43,7 @@ async function run() {
   await check("My Profile shows name, program, stats and the hobby chips", async () => {
     await page.goto(PROFILE, { waitUntil: "networkidle" });
     const text = await main(page).innerText();
-    for (const s of ["My Profile", "Myprof Student", "Front-end Development", "Completed Quizzes", "Pending Quizzes", "Total Points", "Student PETs", "Hobbies", "Personal Information", "Account Settings"]) {
+    for (const s of ["My Profile", "Myprof Student", "Front-end Development", "Completed Quizzes", "Pending Quizzes", "ArenaPoints", "Student PETs", "Hobbies", "Personal Information", "Account Settings"]) {
       await assert(text.includes(s), `missing "${s}"`);
     }
     const chips = await main(page).locator("li.sa-mp-hobby").allInnerTexts();

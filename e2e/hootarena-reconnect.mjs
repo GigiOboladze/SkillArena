@@ -111,8 +111,8 @@ async function run() {
   const u2 = `e2e-recon-a2-${RUN_ID}`;
   const a1 = await joinAsGuest(pin, u1);
   const a2 = await joinAsGuest(pin, u2);
-  await a1.waitForSelector(`text=You're in, ${u1}!`, { timeout: 10000 });
-  await a2.waitForSelector(`text=You're in, ${u2}!`, { timeout: 10000 });
+  await a1.waitForSelector(`text=Playing as ${u1}`, { timeout: 10000 });
+  await a2.waitForSelector(`text=Playing as ${u2}`, { timeout: 10000 });
   ok("both players joined anonymously (PIN + nickname, no account) into the lobby");
 
   await admin.goto(`${BASE}/admin/hootarena/${gameId}/host`, { waitUntil: "networkidle" });

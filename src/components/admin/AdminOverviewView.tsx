@@ -1,3 +1,4 @@
+import { ArenaPoints } from "@/components/ArenaPointIcon";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Avatar } from "@/components/student/Avatar";
@@ -229,7 +230,7 @@ export function AdminOverviewView(p: AdminOverviewProps) {
                     <span className="min-w-0 flex-1 truncate text-sm font-semibold">
                       {s.firstName} {s.lastName}
                     </span>
-                    <span className="text-sm font-black tabular-nums">{s.totalScore.toLocaleString()}</span>
+                    <ArenaPoints value={s.totalScore} size="xs" className="text-sm font-black" />
                   </li>
                 ))}
               </ul>

@@ -122,7 +122,7 @@ async function run() {
 
   // ---------- Anonymous join: PIN entry -> nickname -> play, no account ----------
   const a1 = await joinAsGuest(pin, `e2e-hoot-a1-${RUN_ID}`);
-  await a1.waitForSelector(`text=You're in, e2e-hoot-a1-${RUN_ID}!`, { timeout: 10000 });
+  await a1.waitForSelector(`text=Playing as e2e-hoot-a1-${RUN_ID}`, { timeout: 10000 });
   ok("a1 joined anonymously via PIN + self-chosen nickname, no SkillArena account");
 
   // ---------- Nickname collision: same (and case-different) name rejected ----------
@@ -151,7 +151,7 @@ async function run() {
   for (const n of [2, 3, 4]) {
     const username = `e2e-hoot-a${n}-${RUN_ID}`;
     const p = await joinAsGuest(pin, username);
-    await p.waitForSelector(`text=You're in, ${username}!`, { timeout: 10000 });
+    await p.waitForSelector(`text=Playing as ${username}`, { timeout: 10000 });
     students[`a${n}`] = p;
   }
   ok("all 4 players joined the lobby");
@@ -165,7 +165,7 @@ async function run() {
   // socket before the new one connects, so there's never two live sessions at once.
   await a1.goto(`${BASE}/hootarena/play/${gameId}`, { waitUntil: "networkidle" });
   await assert(a1.url() === `${BASE}/hootarena/play/${gameId}`, `expected to land directly on the play page via the saved session, got ${a1.url()}`);
-  await a1.waitForSelector(`text=You're in, e2e-hoot-a1-${RUN_ID}!`, { timeout: 10000 });
+  await a1.waitForSelector(`text=Playing as e2e-hoot-a1-${RUN_ID}`, { timeout: 10000 });
   ok("revisiting the play URL on the same device resumes the session via the saved cookie - no re-entering a nickname");
 
   // ---------- Malformed / unknown PIN ----------
@@ -204,7 +204,7 @@ async function run() {
   await students.a4.waitForSelector("text=Not quite", { timeout: 10000 });
   ok("Q1 reveal: correct players see 'Correct!', the wrong answer sees 'Not quite' (not confused with a timeout)");
 
-  await admin.waitForSelector("text=students", { timeout: 10000 });
+  await admin.waitForSelector(".ha-answer-stat", { timeout: 10000 }); // per-option "N students" counts on the host reveal
   const q1RevealText = await main(admin).innerText();
   await assert(q1RevealText.includes("What year was JavaScript created?"), "admin reveal should show the full question text");
   await assert(/1995[\s\S]{0,40}3 students/.test(q1RevealText), "expected '1995' paired with 3 students (a1, a2, a3)");

@@ -50,6 +50,8 @@ export type HootAdminRevealPayload = {
   text: string;
   options: HootOptionStat[];
   answeredCount: number;
+  /** Players whose answer was graded correct (server-side isCorrect). Host-only, aggregate count. */
+  correctCount: number;
   unansweredCount: number;
   totalPlayers: number;
 };

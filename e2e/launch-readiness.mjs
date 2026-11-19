@@ -146,8 +146,10 @@ async function run() {
     await Promise.all([student.waitForURL(`${BASE}/quiz/${editQuiz.id}/result`), student.getByRole("button", { name: "Submit quiz" }).click()]);
     const attempt = await prisma.quizAttempt.findUniqueOrThrow({ where: { studentId_homeworkId: { studentId: s1.id, homeworkId: editQuiz.id } } });
     await assert(attempt.status === "COMPLETED" && attempt.score === 1, `expected COMPLETED 1/2, got ${attempt.status} ${attempt.score}/${attempt.totalQuestions}`);
-    const resultText = await student.locator("main").innerText();
-    await assert(resultText.includes(`Your answer: ${correctOption.text}`), "result page should still show the student's answer");
+    // Answers moved off the result page into "Review Answers" (/quiz/:id/answers).
+    await Promise.all([student.waitForURL(`${BASE}/quiz/${editQuiz.id}/answers`), student.getByRole("link", { name: "Review Answers" }).click()]);
+    const answersText = await student.locator("main").innerText();
+    await assert(answersText.includes("Your answer") && answersText.includes(correctOption.text), "answer review should still show the student's answer");
   });
 
   // ---------- 2. HootArena question reordering ----------

@@ -2,6 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getHootPlayerForGame } from "@/lib/hootarena/player-session";
+import { ArenaArt, HootPill, HootStage } from "@/components/hootarena/ui";
+import { PendingSubmit } from "@/components/hootarena/client";
+import { IconArrowLeft, IconPlay, IconUser } from "@/components/hootarena/icons";
 import { joinHootGame } from "./actions";
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -42,34 +45,83 @@ export default async function HootJoinPinPage({
   const joinAction = joinHootGame.bind(null, game.id);
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center px-6 py-16">
-      <div className="w-full max-w-sm text-center">
-        <p className="text-sm font-bold uppercase tracking-wide text-rahoot-red">Joining</p>
-        <h1 className="mt-1 text-2xl font-bold">{game.title}</h1>
+    <HootStage bodyClassName="ha-join">
+      <div className="ha-join-main">
+        <span className="ha-hide-compact">
+          <HootPill />
+        </span>
+        <h1 className="ha-h1">
+          Join the <span className="ha-accent">Game</span>
+        </h1>
+        <p className="ha-lead">Enter your nickname and jump into the live arena.</p>
 
-        <form action={joinAction} className="mt-8 flex flex-col gap-3 text-left">
-          <label className="text-sm font-semibold">
-            Nickname
-            <input name="username" required maxLength={40} className="input mt-1" autoFocus autoComplete="off" />
-          </label>
-          {errorMessage && <p className="text-sm font-medium text-rahoot-red">{errorMessage}</p>}
-          <button type="submit" className="btn btn-primary mt-2">
-            Join the game
-          </button>
+        <form action={joinAction} className="ha-panel ha-panel-glow ha-join-card">
+          <div className="ha-join-code">
+            <span className="ha-label">Game code</span>
+            <span className="ha-pin-box">
+              <span className="ha-pin">{game.pin}</span>
+            </span>
+            <span className="ha-join-game">{game.title}</span>
+          </div>
+
+          <div>
+            <label htmlFor="ha-nickname" className="ha-field-label">
+              Nickname
+            </label>
+            <div className="ha-input-wrap">
+              <IconUser />
+              <input
+                id="ha-nickname"
+                name="username"
+                required
+                maxLength={40}
+                className="ha-input"
+                placeholder="Choose a nickname..."
+                autoFocus
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                enterKeyHint="go"
+                aria-invalid={errorMessage ? true : undefined}
+                aria-describedby={errorMessage ? "ha-join-error" : undefined}
+              />
+            </div>
+            {errorMessage && (
+              <p id="ha-join-error" className="ha-error" role="alert">
+                {errorMessage}
+              </p>
+            )}
+          </div>
+
+          <PendingSubmit pendingLabel="Joining...">
+            <IconPlay size={22} />
+            Join Game
+          </PendingSubmit>
         </form>
+        <p className="ha-muted text-sm ha-hide-compact">No account needed - pick any nickname your teacher will recognise.</p>
       </div>
-    </main>
+      <div className="ha-art" aria-hidden>
+        <ArenaArt />
+      </div>
+    </HootStage>
   );
 }
 
 function StatusScreen({ title, message }: { title: string; message: string }) {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">
-      <h1 className="text-2xl font-bold">{title}</h1>
-      <p className="mt-2 max-w-sm text-rahoot-muted">{message}</p>
-      <Link href="/hootarena" className="btn btn-outline mt-6">
-        Try another PIN
-      </Link>
-    </main>
+    <HootStage bodyClassName="ha-center">
+      <div className="ha-panel ha-result" style={{ gap: "0.85rem" }}>
+        <HootPill />
+        <h1 className="ha-h2" style={{ overflowWrap: "anywhere" }}>
+          {title}
+        </h1>
+        <p className="ha-lead">{message}</p>
+        <Link href="/hootarena" className="ha-btn ha-btn-outline mt-2">
+          <IconArrowLeft />
+          Try another PIN
+        </Link>
+      </div>
+    </HootStage>
   );
 }

@@ -1,3 +1,4 @@
+import { ArenaPointIcon, ArenaPoints } from "@/components/ArenaPointIcon";
 import { Select } from "@/components/ui/Select";
 import Link from "next/link";
 import { parseHobbies } from "@/lib/hobbies";
@@ -11,7 +12,7 @@ import { resolveAdminProgramScope, listPrograms } from "@/lib/programs";
 import { readPasswordFlash } from "@/lib/password-flash";
 import { getProgramStudentStats } from "@/lib/student-stats";
 import { Avatar } from "@/components/student/Avatar";
-import { IconCheck, IconPlus, IconStar, IconTrophy, IconUsers } from "@/components/student/Icons";
+import { IconCheck, IconPlus, IconTrophy, IconUsers } from "@/components/student/Icons";
 import { AccuracyRing, Stars } from "@/components/admin/students/Stars";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -161,12 +162,12 @@ export default async function AdminStudentsPage({ searchParams }: PageProps<"/ad
           </div>
         </div>
         <div className="sa-st-stat">
-          <span className="sa-st-stat-icon is-violet">
-            <IconStar className="h-6 w-6" />
+          <span className="sa-st-stat-icon is-coin">
+            <ArenaPointIcon size="lg" />
           </span>
           <div className="min-w-0">
             <p className="sa-st-stat-value">{totalPoints.toLocaleString()}</p>
-            <p className="sa-st-stat-label">Total points</p>
+            <p className="sa-st-stat-label">ArenaPoints in program</p>
           </div>
         </div>
       </div>
@@ -266,7 +267,7 @@ export default async function AdminStudentsPage({ searchParams }: PageProps<"/ad
                       </details>
                     </div>
                     <p className="whitespace-nowrap text-lg font-bold">
-                      {(st?.points ?? 0).toLocaleString()} <span className="text-sm font-medium text-rahoot-muted">AP</span>
+                      <ArenaPoints value={st?.points ?? 0} size="sm" />
                     </p>
                   </div>
                 </div>

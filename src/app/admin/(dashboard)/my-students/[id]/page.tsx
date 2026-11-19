@@ -1,3 +1,4 @@
+import { ArenaPoints } from "@/components/ArenaPointIcon";
 import { Select } from "@/components/ui/Select";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -115,7 +116,7 @@ export default async function ScopedStudentPage({ params, searchParams }: PagePr
       <section className="sa-st-stats" aria-label="Progress">
         <div className="sa-st-stat">
           <span>ArenaPoints</span>
-          <strong>{stats?.points ?? 0}</strong>
+          <ArenaPoints value={stats?.points ?? 0} size="md" className="sa-st-stat-coin" />
         </div>
         <div className="sa-st-stat">
           <span>Rank in program</span>
