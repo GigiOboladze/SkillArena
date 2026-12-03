@@ -3,13 +3,22 @@ import { PrismaClient } from "@/generated/prisma/client";
 // One PrismaClient for the whole process, reused across hot-reloads in dev so
 // we don't exhaust the database's connection limit every time server.ts or a
 // route file reloads.
+//
+// Columns omitted from every query unless a query selects them explicitly:
+// QuizAttempt.submissionSnapshot is a per-attempt JSON copy of the graded quiz
+// (Academic Reports, src/lib/reports/snapshot.ts). Dashboards, results pages
+// and leaderboards read attempts constantly and never need it, so it is only
+// ever loaded by the one report query that asks for it with `select`.
+const DEFAULT_OMIT = { quizAttempt: { submissionSnapshot: true } } as const;
+type AppPrismaClient = PrismaClient<never, typeof DEFAULT_OMIT>;
+
 const globalForPrisma = globalThis as unknown as {
-  prisma: PrismaClient | undefined;
+  prisma: AppPrismaClient | undefined;
 };
 
-function getClient(): PrismaClient {
+function getClient(): AppPrismaClient {
   if (!globalForPrisma.prisma) {
-    globalForPrisma.prisma = new PrismaClient();
+    globalForPrisma.prisma = new PrismaClient({ omit: DEFAULT_OMIT });
   }
   return globalForPrisma.prisma;
 }
@@ -33,7 +42,7 @@ function getClient(): PrismaClient {
  * Every property access (model delegates, $transaction, $queryRaw, ...) is
  * forwarded to the real client; methods are bound to it so `this` is correct.
  */
-export const prisma: PrismaClient = new Proxy({} as PrismaClient, {
+export const prisma: AppPrismaClient = new Proxy({} as AppPrismaClient, {
   get(_target, property) {
     const client = getClient();
     const value = Reflect.get(client, property, client);

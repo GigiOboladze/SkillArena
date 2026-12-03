@@ -143,7 +143,7 @@ async function run() {
 
   await check("the preserved answer is graded correct on submit", async () => {
     await student.goto(`${BASE}/quiz/${editQuiz.id}/review`, { waitUntil: "networkidle" });
-    await Promise.all([student.waitForURL(`${BASE}/quiz/${editQuiz.id}/result`), student.getByRole("button", { name: "Submit quiz" }).click()]);
+    await Promise.all([student.waitForURL(`${BASE}/quiz/${editQuiz.id}/result`), student.getByRole("button", { name: "Submit quiz", exact: true }).click().then(() => student.getByRole("button", { name: "Yes, submit quiz" }).click())]);
     const attempt = await prisma.quizAttempt.findUniqueOrThrow({ where: { studentId_homeworkId: { studentId: s1.id, homeworkId: editQuiz.id } } });
     await assert(attempt.status === "COMPLETED" && attempt.score === 1, `expected COMPLETED 1/2, got ${attempt.status} ${attempt.score}/${attempt.totalQuestions}`);
     // Answers moved off the result page into "Review Answers" (/quiz/:id/answers).
@@ -231,7 +231,7 @@ async function run() {
     await student.getByRole("button", { name: started.questions[0].options[0].text }).click();
     await student.locator(`button[aria-pressed="true"]`).waitFor({ timeout: 15000 });
     await student.goto(`${BASE}/quiz/${started.id}/review`, { waitUntil: "networkidle" });
-    await Promise.all([student.waitForURL(`${BASE}/quiz/${started.id}/result`), student.getByRole("button", { name: "Submit quiz" }).click()]);
+    await Promise.all([student.waitForURL(`${BASE}/quiz/${started.id}/result`), student.getByRole("button", { name: "Submit quiz", exact: true }).click().then(() => student.getByRole("button", { name: "Yes, submit quiz" }).click())]);
     const attempt = await prisma.quizAttempt.findUniqueOrThrow({ where: { studentId_homeworkId: { studentId: s1.id, homeworkId: started.id } } });
     await assert(attempt.status === "COMPLETED" && attempt.score === 1, `expected COMPLETED 1/1, got ${attempt.status} ${attempt.score}`);
   });

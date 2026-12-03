@@ -10,13 +10,39 @@
 #                    for "prisma dev" (small pool; wait for a connection instead of
 #                    failing with P1001 while it is busy). Only localhost URLs are
 #                    tuned; anything else is printed unchanged. .env is not edited.
+#   -Action needinstall   : exit 1 when node_modules is missing or out of date with
+#                    package-lock.json (so the launcher runs npm install), else 0.
+#   -Action markinstalled : record package-lock.json's fingerprint after a successful
+#                    npm install, so the next start skips the install.
 param(
-  [ValidateSet("stop", "waitdb", "dburl", "applylocal")] [string]$Action,
+  [ValidateSet("stop", "waitdb", "dburl", "applylocal", "needinstall", "markinstalled")] [string]$Action,
   [int]$Port = 51214,
   [int]$TimeoutSeconds = 120
 )
 
 $project = Split-Path -Parent $PSScriptRoot
+
+$lockFile = Join-Path $project "package-lock.json"
+$stampFile = Join-Path $project "node_modules\.skillarena-lock-hash"
+
+if ($Action -eq "needinstall") {
+  if (-not (Test-Path (Join-Path $project "node_modules"))) { Write-Output "node_modules is missing - npm install needed."; exit 1 }
+  # Packages the app imports that older installs may not have yet.
+  foreach ($pkg in @("@monaco-editor\react", "monaco-editor")) {
+    if (-not (Test-Path (Join-Path $project "node_modules\$pkg\package.json"))) { Write-Output "$pkg is not installed - npm install needed."; exit 1 }
+  }
+  $hash = (Get-FileHash -Algorithm SHA256 $lockFile).Hash
+  $stamp = if (Test-Path $stampFile) { (Get-Content -Raw $stampFile).Trim() } else { "" }
+  if ($stamp -ne $hash) { Write-Output "package-lock.json changed since the last install - npm install needed."; exit 1 }
+  Write-Output "Packages are up to date."
+  exit 0
+}
+
+if ($Action -eq "markinstalled") {
+  (Get-FileHash -Algorithm SHA256 $lockFile).Hash | Set-Content -NoNewline $stampFile
+  Write-Output "Recorded package-lock.json fingerprint."
+  exit 0
+}
 
 if ($Action -eq "stop") {
   $procs = Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object {

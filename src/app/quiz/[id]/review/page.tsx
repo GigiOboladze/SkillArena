@@ -40,8 +40,8 @@ export default async function QuizReviewPage({ params }: PageProps<"/quiz/[id]/r
 
           return (
             <li key={question.id} className="card flex items-center justify-between gap-3 p-4">
-              <div>
-                <p className="font-semibold">
+              <div className="min-w-0">
+                <p className="font-semibold [overflow-wrap:anywhere]">
                   {index + 1}. {question.text}
                 </p>
                 <p className="mt-1 text-sm text-rahoot-muted">

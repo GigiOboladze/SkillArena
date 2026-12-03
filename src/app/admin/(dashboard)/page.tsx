@@ -7,6 +7,7 @@ import { getProgram, resolveAdminProgramScope } from "@/lib/programs";
 import { requestNow, timeAgo } from "@/lib/time-ago";
 import type { Prisma } from "@/generated/prisma/client";
 import { AdminOverviewView } from "@/components/admin/AdminOverviewView";
+import { getEquippedPetAvatars } from "@/lib/arenapets/economy";
 
 const WEEK_MS = 7 * 24 * 3600 * 1000;
 
@@ -91,6 +92,10 @@ export default async function AdminOverviewPage() {
 
   const ownProgram = isSuper ? null : topOfProgram.program;
 
+  const topEntries = topOfProgram.entries.slice(0, 5);
+  const topPets = await getEquippedPetAvatars(topEntries.map((e) => e.studentId));
+  const topStudents = topEntries.map((e) => ({ ...e, pet: topPets.get(e.studentId) ?? null }));
+
   return (
     <AdminOverviewView
       firstName={admin.firstName && admin.firstName !== "Admin" ? admin.firstName : admin.username}
@@ -117,7 +122,7 @@ export default async function AdminOverviewPage() {
         joined: hw._count.students,
         status: hw.status,
       }))}
-      topStudents={topOfProgram.entries.slice(0, 5)}
+      topStudents={topStudents}
       topStudentsProgram={isSuper ? (topOfProgram.program?.name ?? null) : null}
       openBugReports={openBugReports}
       newInco={newInco}

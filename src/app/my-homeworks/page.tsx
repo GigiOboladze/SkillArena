@@ -50,11 +50,11 @@ export default async function MyHomeworksPage() {
             <li key={hw.id}>
               <Link
                 href={`/homeworks/${hw.id}`}
-                className="card flex items-center justify-between p-4 hover:border-rahoot-red"
+                className="card flex items-center justify-between gap-3 p-4 hover:border-rahoot-red"
               >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold">{hw.title}</span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold [overflow-wrap:anywhere]">{hw.title}</span>
                     <span className="badge bg-rahoot-red-light text-rahoot-red-dark">{hw.mode}</span>
                     <span className={`badge ${STATUS_STYLES[hw.status]}`}>{hw.status}</span>
                   </div>

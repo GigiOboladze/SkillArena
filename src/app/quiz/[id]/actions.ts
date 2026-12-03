@@ -11,9 +11,11 @@ import {
   getOrCreateAttemptAnswer,
   QUIZ_QUESTION_POINTS,
   QUIZ_MAX_TAB_SWITCHES,
-  QUIZ_TAB_SWITCH_FAILURE_REASON,
 } from "@/lib/quiz";
 import { isStudentEligibleForQuiz } from "@/lib/subjects";
+import { getAttemptIntegrityState, recordTabSwitch } from "@/lib/quiz-integrity";
+import { buildQuizSubmissionSnapshot } from "@/lib/reports/snapshot";
+import type { Prisma } from "@/generated/prisma/client";
 
 async function requireStudent() {
   const student = await getCurrentStudent();
@@ -80,56 +82,27 @@ export async function selectAnswer(quizId: string, questionId: string, optionId:
 }
 
 /**
- * Reports a detected tab/window/focus switch. Server-authoritative: the
- * count and the failure decision both live here, never trusted from the
- * client. Returns the fresh count so the client can update its banner.
+ * Legacy entry point, kept so an old client bundle still open in a student's
+ * browser during a deploy keeps reporting. The quiz pages now report through
+ * the POST /quiz/[id]/integrity route (QuizIntegrityGuard), which carries a
+ * client event id for idempotency. Both share the same atomic, row-locked
+ * implementation in src/lib/quiz-integrity.ts; a call here has no client id,
+ * so every call counts once - exactly the old behaviour.
  */
 export async function reportTabSwitch(quizId: string): Promise<{ tabSwitchCount: number; failed: boolean }> {
   const student = await requireStudent();
-  const attempt = await getAttempt(student.id, quizId);
-  if (!attempt || attempt.status !== "IN_PROGRESS") {
-    return { tabSwitchCount: attempt?.tabSwitchCount ?? 0, failed: attempt?.status === "FAILED" };
-  }
-
-  // Conditional on status: between the read above and this write the student
-  // may have submitted (e.g. the switch was reported a moment after clicking
-  // Submit). A plain update would then count a switch against - and on the
-  // 3rd switch FAIL - an attempt that is already COMPLETED, wiping its score.
-  const incremented = await prisma.quizAttempt.updateMany({
-    where: { id: attempt.id, status: "IN_PROGRESS" },
-    data: { tabSwitchCount: { increment: 1 } },
-  });
-  const updated = await prisma.quizAttempt.findUniqueOrThrow({ where: { id: attempt.id } });
-  if (incremented.count === 0) {
-    return { tabSwitchCount: updated.tabSwitchCount, failed: updated.status === "FAILED" };
-  }
-  await prisma.quizAttemptEvent.create({ data: { attemptId: attempt.id, type: "TAB_HIDDEN" } });
-
-  if (updated.tabSwitchCount > QUIZ_MAX_TAB_SWITCHES) {
-    const failed = await prisma.quizAttempt.updateMany({
-      where: { id: attempt.id, status: "IN_PROGRESS" },
-      data: {
-        status: "FAILED",
-        score: 0,
-        failureReason: QUIZ_TAB_SWITCH_FAILURE_REASON,
-        completedAt: new Date(),
-      },
-    });
-    if (failed.count === 0) {
-      // Submitted (or failed by a concurrent report) in between - report the real outcome.
-      const current = await prisma.quizAttempt.findUniqueOrThrow({ where: { id: attempt.id } });
-      return { tabSwitchCount: current.tabSwitchCount, failed: current.status === "FAILED" };
-    }
-    await prisma.quizAttemptEvent.create({ data: { attemptId: attempt.id, type: "FAILED" } });
-    revalidatePath("/dashboard");
-    return { tabSwitchCount: updated.tabSwitchCount, failed: true };
-  }
-
-  return { tabSwitchCount: updated.tabSwitchCount, failed: false };
+  const state = await recordTabSwitch(student.id, quizId, null);
+  if (state.failed) revalidatePath("/dashboard");
+  return { tabSwitchCount: state.tabSwitchCount, failed: state.failed };
 }
 
 export async function submitQuizAttempt(quizId: string) {
-  const { attempt } = await requireActiveAttempt(quizId);
+  const { student, attempt } = await requireActiveAttempt(quizId);
+
+  // Heals (fails) an attempt that is somehow IN_PROGRESS with a violation
+  // count already past the limit, instead of grading it.
+  const integrity = await getAttemptIntegrityState(student.id, quizId);
+  if (integrity.status !== "IN_PROGRESS") redirect(`/quiz/${quizId}/result`);
 
   const [quiz, answers] = await Promise.all([
     getVisibleQuiz(quizId),
@@ -165,6 +138,16 @@ export async function submitQuizAttempt(quizId: string) {
   // render an impossible score like "5 / 3".
   const totalQuestions = quiz.questions.length;
 
+  // The exact questions/options that were just graded and the student's
+  // selections, frozen for their Academic Report (see reports/snapshot.ts).
+  // Written by the same conditional UPDATE as the COMPLETED status below, so
+  // it exists if and only if this submission is the one that took effect.
+  const submissionSnapshot = buildQuizSubmissionSnapshot(
+    quiz.title,
+    quiz.questions,
+    new Map(answers.map((a) => [a.questionId, a.selectedOptionId])),
+  ) as unknown as Prisma.InputJsonObject;
+
   // The status flip is conditional on still being IN_PROGRESS: if the 3rd
   // tab switch auto-failed this attempt after requireActiveAttempt read it,
   // the failure must stand rather than be overwritten with a score.
@@ -178,8 +161,10 @@ export async function submitQuizAttempt(quizId: string) {
   await prisma.$transaction([
     ...updates,
     prisma.quizAttempt.updateMany({
-      where: { id: attempt.id, status: "IN_PROGRESS" },
-      data: { status: "COMPLETED", score, totalQuestions, completedAt: new Date() },
+      // tabSwitchCount guard: belt-and-braces with the row-locked violation
+      // path - an over-the-limit attempt can never be graded.
+      where: { id: attempt.id, status: "IN_PROGRESS", tabSwitchCount: { lte: QUIZ_MAX_TAB_SWITCHES } },
+      data: { status: "COMPLETED", score, totalQuestions, completedAt: new Date(), submissionSnapshot },
     }),
   ]);
 

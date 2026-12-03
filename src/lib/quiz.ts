@@ -42,7 +42,12 @@ export async function getAttempt(studentId: string, quizId: string) {
  * on [studentId, homeworkId] is what actually guarantees "one attempt ever"
  * under concurrent requests - this just makes the common case explicit.
  */
-export async function startOrGetAttempt(studentId: string, quizId: string, totalQuestions: number): Promise<QuizAttempt> {
+// (The shared client omits QuizAttempt.submissionSnapshot by default - see src/lib/prisma.ts.)
+export async function startOrGetAttempt(
+  studentId: string,
+  quizId: string,
+  totalQuestions: number,
+): Promise<Omit<QuizAttempt, "submissionSnapshot">> {
   const existing = await getAttempt(studentId, quizId);
   if (existing) return existing;
 

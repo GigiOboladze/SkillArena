@@ -1,7 +1,7 @@
 import { ArenaPoints } from "@/components/ArenaPointIcon";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Avatar } from "@/components/student/Avatar";
+import { Avatar, type AvatarPet } from "@/components/student/Avatar";
 import {
   IconArrowRight,
   IconBug,
@@ -37,6 +37,7 @@ export type AdminTopStudent = {
   firstName: string;
   lastName: string;
   totalScore: number;
+  pet?: AvatarPet | null;
 };
 
 export type AdminOverviewProps = {
@@ -226,7 +227,7 @@ export function AdminOverviewView(p: AdminOverviewProps) {
                     <span className={`w-5 text-center text-xs font-black ${i < 3 ? "text-[var(--skillarena-accent)]" : "text-rahoot-muted"}`}>
                       {i + 1}
                     </span>
-                    <Avatar seed={s.studentId} firstName={s.firstName} lastName={s.lastName} size={30} />
+                    <Avatar pet={s.pet} seed={s.studentId} firstName={s.firstName} lastName={s.lastName} size={30} />
                     <span className="min-w-0 flex-1 truncate text-sm font-semibold">
                       {s.firstName} {s.lastName}
                     </span>

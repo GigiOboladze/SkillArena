@@ -8,6 +8,7 @@ import { generateHootJoinQrDataUrl, hootJoinUrlForPin } from "@/lib/qr";
 import { updateHootGameDetails, deleteHootGame, deleteHootQuestion, moveHootQuestion } from "../actions";
 import { DeleteHootGameButton } from "../DeleteHootGameButton";
 import { CopyTextButton } from "@/components/admin/CopyTextButton";
+import { ReportDownloadButton } from "@/components/reports/ReportDownloadButton";
 
 const TYPE_LABELS: Record<string, string> = {
   SINGLE_CHOICE: "Single Choice",
@@ -147,6 +148,16 @@ export default async function ManageHootGamePage({ params, searchParams }: PageP
           </p>
         </div>
         <div className="sa-hg-top-actions">
+          {/* Academic Report for this one session (this game = one PIN = one
+              session): questions, answers and per-question success rates. */}
+          {finished && (
+            <ReportDownloadButton
+              href={`/admin/hootarena/${game.id}/report`}
+              label="Download Session Report"
+              className="sa-ha-open"
+              align="end"
+            />
+          )}
           <Link href={`/admin/hootarena/${game.id}/host`} className="sa-br-primary">
             <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden>
               <path d="M7 4.5v15l12.5-7.5Z" fill="currentColor" />

@@ -25,6 +25,7 @@ import { SetPasswordForm } from "../SetPasswordForm";
 import { ChangeProgramForm } from "../ChangeProgramForm";
 import { DeleteStudentButton } from "../DeleteStudentButton";
 import { Avatar } from "@/components/student/Avatar";
+import { getEquippedPetAvatars } from "@/lib/arenapets/economy";
 import { IconTrophy } from "@/components/student/Icons";
 import { Stars } from "@/components/admin/students/Stars";
 import { StarRatingInput } from "@/components/admin/students/StarRatingInput";
@@ -113,7 +114,7 @@ export default async function StudentProfilePage({ params, searchParams }: PageP
   // student in another program must be rejected here too.
   if (admin.role !== "SUPER_ADMIN" && student.programId !== admin.programId) notFound();
 
-  const [programStats, notes, programs, schedule] = await Promise.all([
+  const [programStats, notes, programs, schedule, pets] = await Promise.all([
     student.programId ? getProgramStudentStats(student.programId) : Promise.resolve(null),
     prisma.studentNote.findMany({
       where: { studentId: student.id },
@@ -122,7 +123,9 @@ export default async function StudentProfilePage({ params, searchParams }: PageP
     }),
     admin.role === "SUPER_ADMIN" ? listPrograms() : Promise.resolve([]),
     prisma.scheduleEntry.findMany({ where: { studentId: id }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] }),
+    getEquippedPetAvatars([student.id]), // after the ownership check above
   ]);
+  const companion = pets.get(student.id) ?? null;
   const st = programStats?.stats.get(student.id);
   const level = motivationLevel(student.motivation);
   const name = `${student.firstName} ${student.lastName}`;
@@ -169,7 +172,7 @@ export default async function StudentProfilePage({ params, searchParams }: PageP
         <svg className="sa-st-wave" viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden>
           <path d="M0 110 C 180 110, 280 20, 600 30" fill="none" strokeWidth="3" />
         </svg>
-        <Avatar seed={student.id} firstName={student.firstName} lastName={student.lastName} size={140} className="sa-avatar-tile sa-sp-avatar" />
+        <Avatar pet={companion} seed={student.id} firstName={student.firstName} lastName={student.lastName} size={140} className="sa-avatar-tile sa-sp-avatar" />
         <div className="relative min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="sa-pg-title !mt-0 break-words">{name}</h1>

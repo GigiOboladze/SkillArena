@@ -42,6 +42,10 @@ const SUITES = [
   ["question forms", "e2e/question-forms.mjs"],
   ["hootarena concurrency (50 sockets)", "e2e/hootarena-concurrency.mjs"],
   ["school-time formatting (unit)", "e2e/school-time.mjs"],
+  // Academic Reports (PDF): pure maths/filenames/rendering, then the four
+  // report routes end to end (authorization, printed content, live session).
+  ["academic reports (unit + rendering)", "e2e/reports-unit.mjs"],
+  ["academic reports (e2e)", "e2e/academic-reports.mjs"],
   // Pre-demo QA suites (2026-11-19). Need the demo accounts from e2e/qa-seed.mjs
   // + e2e/qa-seed-fixture-admins.mjs. The long viewport/theme sweep
   // (e2e/qa-crawl.mjs, ~15 min) is run separately.
@@ -50,15 +54,32 @@ const SUITES = [
   ["qa: server actions replayed by lower roles", "e2e/qa-action-replay.mjs"],
   ["qa: quiz attempt integrity", "e2e/qa-quiz-integrity.mjs"],
   ["qa: anti-cheat false positives", "e2e/qa-anticheat.mjs"],
+  ["qa: anti-cheat reliability matrix", "e2e/quiz-anticheat-reliability.mjs"],
   ["qa: double submit", "e2e/qa-double-submit.mjs"],
   ["qa: hootarena join edge cases", "e2e/qa-hoot-join.mjs"],
   ["qa: socket abuse", "e2e/qa-socket-abuse.mjs"],
   ["qa: demo rehearsal", "e2e/qa-demo.mjs"],
+  // ArenaPets: economy rules + concurrency straight through the economy module,
+  // then the three pages, profile/leaderboard integration and admin access.
+  ["arenapets: economy + concurrency", "e2e/arenapets-economy.mjs", ["--conditions=react-server"]],
+  ["arenapets: pages + integration", "e2e/arenapets-ui.mjs"],
+  // Algorithms (coding challenges). The unit suite always runs; the runner and
+  // full e2e suites need a sandbox runner (ALGO_RUNNER_URL / ALGO_RUNNER_TOKEN,
+  // see runner/README.md) and are skipped - loudly - when none is configured.
+  ["algorithms: grading + rules (unit)", "e2e/algorithms-unit.mjs"],
+  ...(process.env.ALGO_RUNNER_TOKEN
+    ? [
+        ["algorithms: sandbox runner", "e2e/algorithms-runner.mjs"],
+        // "server-only" modules need the react-server export condition outside Next.
+        ["algorithms: real grading through the app's judge", "e2e/algorithms-grading.mjs", ["--conditions=react-server"]],
+        ["algorithms: end to end", "e2e/algorithms.mjs"],
+      ]
+    : (console.log("NOTE: ALGO_RUNNER_TOKEN not set - skipping the algorithms runner + e2e suites."), [])),
 ];
 
-function run(file) {
+function run(file, nodeArgs = []) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, ["--import", "tsx", file], {
+    const child = spawn(process.execPath, [...nodeArgs, "--import", "tsx", file], {
       stdio: ["ignore", "pipe", "pipe"],
       env: process.env,
     });
@@ -70,10 +91,10 @@ function run(file) {
 }
 
 const summary = [];
-for (const [label, file] of SUITES) {
+for (const [label, file, nodeArgs] of SUITES) {
   console.log(`\n${"=".repeat(70)}\n  ${label}  (${file})\n${"=".repeat(70)}`);
   const started = Date.now();
-  const { code, out } = await run(file);
+  const { code, out } = await run(file, nodeArgs);
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
 
   // Each suite prints its own "N/M checks passed" tally.

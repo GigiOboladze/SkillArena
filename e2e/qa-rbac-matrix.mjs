@@ -5,7 +5,7 @@ import { hashPassword } from "../src/lib/password.ts";
 const PW = process.env.AUDIT_PW;
 const TAG = "rb" + Date.now().toString(36);
 const CAP = {
-  SUPER_ADMIN: ["staff", "programs", "students", "full", "view", "quizzes", "hoot", "lb", "inco"],
+  SUPER_ADMIN: ["staff", "programs", "students", "full", "view", "quizzes", "hoot", "lb", "inco", "arenapets"],
   ADMIN: ["students", "full", "view", "quizzes", "hoot", "lb"],
   LECTURER: ["view", "quizzes", "hoot"],
   JUNIOR_CAPTAIN: ["view", "lb"],
@@ -34,6 +34,7 @@ const ROUTES = [
   ["/admin/hootarena", "hoot"], ["/admin/hootarena/new", "hoot"],
   ["/admin/inco", "inco"], ...(inco ? [[`/admin/inco/${inco.id}`, "inco"]] : []),
   ["/admin/leaderboard", "lb"],
+  ["/admin/arenapets", "arenapets"],
   ["/admin/my-students", "view"],
   ["/admin/quizzes", "quizzes"], ["/admin/quizzes/new", "quizzes"],
   ["/admin/supervision", "supervise"],

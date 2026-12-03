@@ -7,6 +7,8 @@ import { getProgram } from "@/lib/programs";
 import { eligibleHomeworkWhere } from "@/lib/subjects";
 import { HOBBY_SUGGESTIONS, MAX_HOBBIES, MAX_HOBBY_LENGTH, hobbyIcon, parseHobbies, type HobbyIcon } from "@/lib/hobbies";
 import { Avatar } from "@/components/student/Avatar";
+import { getOwnedPets } from "@/lib/arenapets/economy";
+import { levelLabel, petImage } from "@/lib/arenapets/catalog";
 import { PasswordInput } from "@/components/PasswordInput";
 import {
   updateStudentUsername,
@@ -43,7 +45,7 @@ export default async function StudentProfilePage({ searchParams }: PageProps<"/d
   const manageHobbies = search?.hobbies === "manage";
   const programId = student.programId;
 
-  const [program, finished, eligibleWhere] = await Promise.all([
+  const [program, finished, eligibleWhere, pets] = await Promise.all([
     programId ? getProgram(programId) : null,
     // Scoped to the student's current program, same policy as the
     // leaderboard (see getCumulativeLeaderboard's doc comment) - so the
@@ -57,7 +59,16 @@ export default async function StudentProfilePage({ searchParams }: PageProps<"/d
       select: { score: true, homeworkId: true, status: true },
     }),
     eligibleHomeworkWhere(student.id, programId),
+    getOwnedPets(student.id),
   ]);
+  const ownedPets = pets;
+  const equippedPet = ownedPets.find((p) => p.isEquipped) ?? null;
+  // Same shape getEquippedPetAvatars returns elsewhere (image derived from slug + current level).
+  const companionSrc = equippedPet ? petImage(equippedPet.pet.slug, equippedPet.level, "sm") : null;
+  const companion =
+    equippedPet && companionSrc
+      ? { src: companionSrc, name: equippedPet.pet.name, level: equippedPet.level, rarity: equippedPet.pet.rarity }
+      : null;
   // Quizzes still open to this student that they haven't finished yet
   // (includes one they started but didn't submit).
   const finishedIds = finished.map((a) => a.homeworkId);
@@ -116,8 +127,8 @@ export default async function StudentProfilePage({ searchParams }: PageProps<"/d
       <section className="sa-mp-card sa-mp-hero">
         <div className="sa-mp-id">
           <div className="sa-mp-avatar">
-            {/* The student's pet goes here once pets launch (Avatar's `src`). */}
-            <Avatar seed={student.id} firstName={student.firstName} lastName={student.lastName} size={168} />
+            {/* The equipped ArenaPets companion (current stage), or the initials when none is equipped. */}
+            <Avatar pet={companion} seed={student.id} firstName={student.firstName} lastName={student.lastName} size={168} />
           </div>
           <div className="min-w-0">
             <p className="sa-mp-name">{name}</p>
@@ -129,6 +140,9 @@ export default async function StudentProfilePage({ searchParams }: PageProps<"/d
               </svg>
               <span className="truncate">@{student.username}</span>
             </p>
+            <Link href="/dashboard/arenapets" className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-rahoot-red hover:underline">
+              {companion ? `Companion: ${companion.name} · ${levelLabel(companion.level)}` : "Choose an ArenaPets companion"}
+            </Link>
           </div>
         </div>
         <dl className="sa-mp-stats">
@@ -177,22 +191,45 @@ export default async function StudentProfilePage({ searchParams }: PageProps<"/d
             </svg>
             Student PETs
           </h2>
-          {/* Pets aren't live yet - these slots are where they'll appear. */}
-          <ul className="sa-mp-pets">
-            {[1, 2, 3].map((n) => (
-              <li key={n}>
-                <span className="sa-mp-pet-tile" aria-hidden>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-9 w-9">
-                    <path d="M12 3.5c-3.6 0-6.5 4.6-6.5 9.2 0 4 2.9 7.8 6.5 7.8s6.5-3.8 6.5-7.8c0-4.6-2.9-9.2-6.5-9.2Z" />
-                    <path d="M9.5 11.5h.01M14.5 11.5h.01M10.3 14.8c1 .7 2.4.7 3.4 0" />
-                  </svg>
-                </span>
-                <span className="text-sm font-semibold">Coming soon</span>
-                <span className="sa-mp-level">Level -</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 text-center text-xs text-rahoot-muted">Your pets will hatch here soon - keep earning points!</p>
+          {/* The student's real ArenaPets collection (equipped first), current stage artwork. */}
+          {ownedPets.length > 0 ? (
+            <>
+              <ul className="sa-mp-pets">
+                {ownedPets.slice(0, 3).map((p) => (
+                  <li key={p.id}>
+                    <Link href={`/dashboard/arenapets/evolution?pet=${p.id}`} className={`sa-mp-pet-tile is-owned r-${p.pet.rarity.toLowerCase()}`}>
+                      {/* eslint-disable-next-line @next/next/no-img-element -- 160px pre-sized pet thumbnail */}
+                      <img src={petImage(p.pet.slug, p.level, "sm") ?? ""} alt={`${p.pet.name}, ${levelLabel(p.level)}`} width={160} height={160} loading="lazy" />
+                    </Link>
+                    <span className="text-sm font-semibold">
+                      {p.pet.name}
+                      {p.isEquipped ? " ·  Equipped" : ""}
+                    </span>
+                    <span className="sa-mp-level">{levelLabel(p.level)}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 text-center text-xs text-rahoot-muted">
+                <Link href="/dashboard/arenapets" className="font-semibold text-rahoot-red hover:underline">
+                  {ownedPets.length > 3 ? `View all ${ownedPets.length} companions` : "Open ArenaPets"}
+                </Link>
+              </p>
+            </>
+          ) : (
+            <div className="mt-4 flex flex-col items-center gap-2 text-center">
+              <span className="sa-mp-pet-tile" aria-hidden>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-9 w-9">
+                  <path d="M12 3.5c-3.6 0-6.5 4.6-6.5 9.2 0 4 2.9 7.8 6.5 7.8s6.5-3.8 6.5-7.8c0-4.6-2.9-9.2-6.5-9.2Z" />
+                  <path d="M9.5 11.5h.01M14.5 11.5h.01M10.3 14.8c1 .7 2.4.7 3.4 0" />
+                </svg>
+              </span>
+              <p className="text-sm font-semibold">No companions yet</p>
+              <p className="text-xs text-rahoot-muted">Earn ArenaPoints with quizzes and choose your first pet.</p>
+              <Link href="/dashboard/arenapets/marketplace" className="text-sm font-semibold text-rahoot-red hover:underline">
+                Explore Marketplace
+              </Link>
+            </div>
+          )}
         </section>
 
         <section className="sa-mp-card" aria-labelledby="mp-hobbies">

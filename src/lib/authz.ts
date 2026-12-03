@@ -44,6 +44,8 @@ export type Capability =
   | "inco.view"
   | "bugs.manage"
   | "captains.supervise"
+  | "algorithms.manage" // coding challenges: create/edit/publish, test cases, reference solutions
+  | "arenapets.manage" // ArenaPets catalog, prices and economy overview (global economy: Super Admin only)
   | "overview.admin"; // the full admin overview dashboard
 
 const MATRIX: Record<StaffRole, readonly Capability[]> = {
@@ -58,6 +60,8 @@ const MATRIX: Record<StaffRole, readonly Capability[]> = {
     "leaderboard.view",
     "inco.view",
     "bugs.manage",
+    "algorithms.manage",
+    "arenapets.manage",
     "overview.admin",
   ],
   // Legacy program-scoped admin: exactly the access it had before roles

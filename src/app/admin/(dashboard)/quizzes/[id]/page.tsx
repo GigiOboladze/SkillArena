@@ -16,6 +16,7 @@ import { DeleteQuizButton } from "../DeleteQuizButton";
 import { QuizTargetingForm } from "./QuizTargetingForm";
 import { listSubjectsWithGroups } from "@/lib/subjects";
 import { IconPlus, IconUsers } from "@/components/student/Icons";
+import { ReportDownloadButton } from "@/components/reports/ReportDownloadButton";
 
 const STATUS_FLOW: Array<{ value: "DRAFT" | "OPEN" | "CLOSED"; label: string; hint: string }> = [
   { value: "DRAFT", label: "Draft", hint: "Hidden - students can't see or open this quiz yet" },
@@ -106,9 +107,21 @@ export default async function ManageQuizPage({
             );
           })}
         </div>
-        <Link href={`/admin/quizzes/${quiz.id}/results`} className="sa-qd-outline">
-          View results
-        </Link>
+        <div className="flex flex-wrap items-start gap-3">
+          {/* Academic Report: the quiz itself (questions, options, correct
+              answers) as a PDF for the college LMS - works for drafts too. */}
+          {quiz.questions.length > 0 && (
+            <ReportDownloadButton
+              href={`/admin/quizzes/${quiz.id}/report`}
+              label="Download Quiz Report"
+              className="sa-qd-outline"
+              align="end"
+            />
+          )}
+          <Link href={`/admin/quizzes/${quiz.id}/results`} className="sa-qd-outline">
+            View results
+          </Link>
+        </div>
       </div>
       {targetingError && <p className="mt-3 text-sm font-medium text-rahoot-red">{targetingError}</p>}
 

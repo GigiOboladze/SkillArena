@@ -1,0 +1,4 @@
+# Shell scripts run inside Linux/WSL: always LF, even when checked out on Windows.
+*.sh text eol=lf
+# Windows batch files: CRLF (labels and GOTO misbehave with LF).
+*.cmd text eol=crlf

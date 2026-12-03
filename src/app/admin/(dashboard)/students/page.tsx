@@ -12,6 +12,7 @@ import { resolveAdminProgramScope, listPrograms } from "@/lib/programs";
 import { readPasswordFlash } from "@/lib/password-flash";
 import { getProgramStudentStats } from "@/lib/student-stats";
 import { Avatar } from "@/components/student/Avatar";
+import { getEquippedPetAvatars } from "@/lib/arenapets/economy";
 import { IconCheck, IconPlus, IconTrophy, IconUsers } from "@/components/student/Icons";
 import { AccuracyRing, Stars } from "@/components/admin/students/Stars";
 import type { Prisma } from "@/generated/prisma/client";
@@ -74,6 +75,8 @@ export default async function AdminStudentsPage({ searchParams }: PageProps<"/ad
     admin.role === "SUPER_ADMIN" ? listPrograms() : Promise.resolve([]),
     getProgramStudentStats(programId),
   ]);
+  // Equipped companions for exactly the students already on this (authorized) page - one query.
+  const studentPets = await getEquippedPetAvatars(students.map((s) => s.id));
 
   const { stats, board, totalPoints, averageAccuracy } = programStats;
   const lastRank = board.length + 1;
@@ -226,7 +229,7 @@ export default async function AdminStudentsPage({ searchParams }: PageProps<"/ad
                 {/* Whole-card link sits underneath; the menu and its buttons sit above it. */}
                 <Link href={`/admin/students/${student.id}`} className="sa-st-cover" aria-label={`Open ${name}`} />
                 <div className="sa-st-card-top">
-                  <Avatar seed={student.id} firstName={student.firstName} lastName={student.lastName} size={84} className="sa-avatar-tile" />
+                  <Avatar pet={studentPets.get(student.id)} seed={student.id} firstName={student.firstName} lastName={student.lastName} size={84} className="sa-avatar-tile" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-lg font-bold">{name}</p>
                     <p className="truncate text-sm text-rahoot-muted">{`@${student.username}`}</p>

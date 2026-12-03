@@ -6,6 +6,8 @@ import { ArenaArt, HootPill, HootStage } from "@/components/hootarena/ui";
 import { PendingSubmit } from "@/components/hootarena/client";
 import { IconArrowLeft, IconPlay, IconUser } from "@/components/hootarena/icons";
 import { joinHootGame } from "./actions";
+import { getCurrentStudent } from "@/lib/session";
+import { ReportDownloadButton } from "@/components/reports/ReportDownloadButton";
 
 const ERROR_MESSAGES: Record<string, string> = {
   name: "Please enter a nickname.",
@@ -38,8 +40,20 @@ export default async function HootJoinPinPage({
     redirect(`/hootarena/play/${game.id}`);
   }
 
+  const student = await getCurrentStudent();
+
   if (game.status === "FINISHED") {
-    return <StatusScreen title={game.title} message="This game has already ended." />;
+    // A signed-in student who took part can still fetch their own submission report here.
+    const mine = student
+      ? await prisma.hootPlayer.findFirst({ where: { gameId: game.id, userId: student.id }, select: { id: true } })
+      : null;
+    return (
+      <StatusScreen
+        title={game.title}
+        message="This game has already ended."
+        reportHref={mine ? `/dashboard/hootarena/${game.id}/report` : null}
+      />
+    );
   }
 
   const joinAction = joinHootGame.bind(null, game.id);
@@ -99,7 +113,14 @@ export default async function HootJoinPinPage({
             Join Game
           </PendingSubmit>
         </form>
-        <p className="ha-muted text-sm ha-hide-compact">No account needed - pick any nickname your teacher will recognise.</p>
+        {student ? (
+          <p className="ha-muted text-sm ha-hide-compact">
+            Signed in as {student.firstName}: your answers are saved to your SkillArena account, so you can download your submission
+            (PDF) after the game. Other players only see your nickname.
+          </p>
+        ) : (
+          <p className="ha-muted text-sm ha-hide-compact">No account needed - pick any nickname your teacher will recognise.</p>
+        )}
       </div>
       <div className="ha-art" aria-hidden>
         <ArenaArt />
@@ -108,7 +129,7 @@ export default async function HootJoinPinPage({
   );
 }
 
-function StatusScreen({ title, message }: { title: string; message: string }) {
+function StatusScreen({ title, message, reportHref = null }: { title: string; message: string; reportHref?: string | null }) {
   return (
     <HootStage bodyClassName="ha-center">
       <div className="ha-panel ha-result" style={{ gap: "0.85rem" }}>
@@ -117,6 +138,15 @@ function StatusScreen({ title, message }: { title: string; message: string }) {
           {title}
         </h1>
         <p className="ha-lead">{message}</p>
+        {reportHref && (
+          <ReportDownloadButton
+            href={reportHref}
+            label="Download My Submission"
+            ariaLabel="Download my HootArena submission (PDF)"
+            className="ha-btn ha-btn-primary mt-2"
+            align="center"
+          />
+        )}
         <Link href="/hootarena" className="ha-btn ha-btn-outline mt-2">
           <IconArrowLeft />
           Try another PIN

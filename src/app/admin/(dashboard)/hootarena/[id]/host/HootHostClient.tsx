@@ -12,6 +12,7 @@ import type {
 } from "@/lib/hootarena/socket-events";
 import { Avatar, Confetti, HootStage, Podium, QuestionProgress, TimerRing } from "@/components/hootarena/ui";
 import { ConfirmDialog, CopyButton, FullscreenButton } from "@/components/hootarena/client";
+import { ReportDownloadButton } from "@/components/reports/ReportDownloadButton";
 import {
   Crown,
   IconArrowLeft,
@@ -679,6 +680,17 @@ export function HootHostClient({
             <IconGamepad size={22} />
             Return to HootArena
           </Link>
+          {/* The game is already FINISHED in the database when this screen
+              appears (finishHootGame writes it before emitting), so this
+              session's Academic Report is ready to download. */}
+          <ReportDownloadButton
+            href={`/admin/hootarena/${gameId}/report`}
+            label="Session Report"
+            ariaLabel="Download session report (PDF)"
+            className="ha-btn ha-btn-outline ha-btn-lg"
+            iconClassName="h-[22px] w-[22px]"
+            align="center"
+          />
         </div>
       </div>
     );

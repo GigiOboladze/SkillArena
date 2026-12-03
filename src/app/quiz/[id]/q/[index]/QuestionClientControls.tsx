@@ -3,8 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useRef } from "react";
 import { QuizTimer, QuizTimerCard } from "@/components/QuizTimer";
-import { TabSwitchMonitor } from "@/components/TabSwitchMonitor";
-import { QUIZ_MAX_TAB_SWITCHES } from "@/lib/quiz-constants";
+import { QuizIntegrityChip } from "../../QuizIntegrityGuard";
 
 /**
  * The live per-question timer. When it reaches 0 it moves on to the next
@@ -33,14 +32,11 @@ export function QuestionTimer({
   return expired ? <QuizTimerCard seconds={0} /> : <QuizTimer initialRemainingSeconds={initialRemainingSeconds} onExpire={goNext} />;
 }
 
-/** Anti-cheat tab-switch counter; on failure it sends the student to their (failed) result. */
-export function QuestionTabSwitches({ quizId, tabSwitchCount }: { quizId: string; tabSwitchCount: number }) {
-  const router = useRouter();
-  const goToResult = useCallback(() => {
-    router.push(`/quiz/${quizId}/result`);
-  }, [router, quizId]);
-
-  return (
-    <TabSwitchMonitor quizId={quizId} initialCount={tabSwitchCount} maxAllowed={QUIZ_MAX_TAB_SWITCHES} onFailed={goToResult} />
-  );
+/**
+ * Anti-cheat tab-switch counter. Detection, reporting and the redirect on
+ * failure all live in the layout-level QuizIntegrityGuard; this only shows
+ * the count. `quizId` is kept for the call site's sake.
+ */
+export function QuestionTabSwitches({ tabSwitchCount }: { quizId: string; tabSwitchCount: number }) {
+  return <QuizIntegrityChip serverCount={tabSwitchCount} />;
 }

@@ -21,12 +21,6 @@ export type HootQuestionDefaults = {
   correctIndices: number[]; // 1-based
 };
 
-/**
- * Shared question form for all three HootArena question types. Single
- * Choice/True-False use a radio group; Multiple Choice swaps to checkboxes.
- * True/False fixes its two options (they're never anything but
- * "True"/"False"), so it shows just the two choices to pick from.
- */
 export function HootQuestionForm({
   action,
   defaults,

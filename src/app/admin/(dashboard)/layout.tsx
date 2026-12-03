@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { PageSkeleton } from "@/components/student/PageSkeleton";
 import { getCurrentStaff } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { getProgram } from "@/lib/programs";
@@ -41,10 +43,12 @@ export default async function AdminDashboardLayout({
   if (can(staff, "captains.supervise")) items.push({ href: "/admin/supervision", label: "Captains", icon: "shield" });
   if (can(staff, "quizzes.manage")) items.push({ href: "/admin/quizzes", label: "Quizzes", icon: "quiz" });
   if (can(staff, "hoot.host")) items.push({ href: "/admin/hootarena", label: "HootArena", icon: "gamepad" });
+  if (can(staff, "algorithms.manage")) items.push({ href: "/admin/algorithms", label: "Algorithms", icon: "code" });
   if (can(staff, "leaderboard.view")) items.push({ href: "/admin/leaderboard", label: "Leaderboard", icon: "trophy" });
   if (can(staff, "inco.view")) items.push({ href: "/admin/inco", label: "INCO", icon: "message", count: newIncoCount });
   if (can(staff, "bugs.manage")) items.push({ href: "/admin/bug-reports", label: "Bug Reports", icon: "bug", count: openBugReportCount });
   if (can(staff, "staff.manage")) items.push({ href: "/admin/team", label: "Staff & Access", icon: "shield", shortLabel: "Staff" });
+  if (can(staff, "arenapets.manage")) items.push({ href: "/admin/arenapets", label: "ArenaPets", icon: "paw", shortLabel: "Pets" });
   if (can(staff, "programs.manage")) {
     items.push({ href: "/admin/programs", label: "Programs", icon: "layers" });
     items.push({ href: "/admin/cohorts", label: "Cohorts", icon: "users" });
@@ -79,7 +83,15 @@ export default async function AdminDashboardLayout({
         userDetail={program ? `${roleLabel} · ${program.name}` : roleLabel}
         logoutAction={logout}
       />
-      <main className="sa-main">{children}</main>
+      <main className="sa-main">
+        {/* Plain Suspense instead of a loading.tsx: on a full page load it still
+          streams the shell + skeleton first, but on client-side navigation the
+          boundary is already revealed, so React keeps the current page until the
+          next one is ready instead of flashing the skeleton - and skips the 300ms
+          minimum React imposes after a fallback is shown. NavigationProgress
+          (root layout) gives the click feedback. */}
+        <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
+      </main>
     </div>
   );
 }

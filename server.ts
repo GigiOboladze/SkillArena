@@ -769,14 +769,24 @@ app.prepare().then(() => {
       correctOptionIds: question.options.filter((o) => o.isCorrect).map((o) => o.id),
     };
 
-    await prisma.hootGame.update({
-      where: { id: gameId },
-      data: {
-        status: "QUESTION",
-        currentQuestionIndex: index,
-        ...(index === 0 ? { startedAt: new Date() } : {}),
-      },
-    });
+    await Promise.all([
+      prisma.hootGame.update({
+        where: { id: gameId },
+        data: {
+          status: "QUESTION",
+          currentQuestionIndex: index,
+          ...(index === 0 ? { startedAt: new Date() } : {}),
+        },
+      }),
+      // First time this question goes on screen - kept for Academic Reports
+      // (src/lib/reports), which use it to tell "shown but not answered"
+      // apart from "closed before this player joined". Runs alongside the
+      // game update above, so it adds no latency to the round.
+      prisma.hootQuestion.updateMany({
+        where: { id: question.id, presentedAt: null },
+        data: { presentedAt: new Date(payload.startedAt) },
+      }),
+    ]);
 
     hoot.to(`hoot:${gameId}`).emit("phase:question", payload);
 

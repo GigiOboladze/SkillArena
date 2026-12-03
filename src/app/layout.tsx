@@ -3,6 +3,8 @@ import localFont from "next/font/local";
 import { ThemeInitScript } from "@/components/ThemeInitScript";
 import { DisclosureManager } from "@/components/DisclosureManager";
 import { SubmitGuard } from "@/components/SubmitGuard";
+import { NavigationProgress } from "@/components/ui/NavigationProgress";
+import { Suspense } from "react";
 import "./globals.css";
 
 // Geist is self-hosted (SIL OFL, see fonts/OFL.txt) rather than loaded via
@@ -57,6 +59,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ThemeInitScript />
         <DisclosureManager />
         <SubmitGuard />
+        {/* Suspense: it reads useSearchParams, which must not opt the whole app out of static rendering. */}
+        <Suspense fallback={null}>
+          <NavigationProgress />
+        </Suspense>
         {children}
       </body>
     </html>

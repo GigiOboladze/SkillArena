@@ -7,11 +7,13 @@ import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import {
   IconBug,
+  IconCode,
   IconGamepad,
   IconHome,
   IconLayers,
   IconLogout,
   IconMessage,
+  IconPaw,
   IconQuiz,
   IconShield,
   IconTrophy,
@@ -34,6 +36,8 @@ const ICONS = {
   users: IconUsers,
   shield: IconShield,
   layers: IconLayers,
+  code: IconCode,
+  paw: IconPaw,
 } as const;
 
 export type SidebarIcon = keyof typeof ICONS;

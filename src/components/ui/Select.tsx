@@ -187,6 +187,21 @@ export function Select({
     return () => el.removeEventListener("invalid", onInvalid);
   });
 
+  // Form reset (a reset button, or React 19 resetting an uncontrolled form
+  // after its Server Action succeeds) puts the hidden native select back on
+  // its default option without telling React - re-sync the visible trigger,
+  // or it would keep showing a value the form no longer holds.
+  useEffect(() => {
+    const form = nativeRef.current?.form;
+    if (!form || controlled) return;
+    const onReset = () => {
+      setInvalid(false);
+      setInner(defaultValue !== undefined ? String(defaultValue) : firstEnabled);
+    };
+    form.addEventListener("reset", onReset);
+    return () => form.removeEventListener("reset", onReset);
+  }, [controlled, defaultValue, firstEnabled]);
+
   function enabledIndex(from: number, step: 1 | -1) {
     for (let i = from; i >= 0 && i < options.length; i += step) if (!options[i].disabled) return i;
     return -1;

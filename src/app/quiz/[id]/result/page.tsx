@@ -6,6 +6,7 @@ import { QUIZ_MAX_TAB_SWITCHES } from "@/lib/quiz-constants";
 import { prisma } from "@/lib/prisma";
 import { CountUp } from "@/components/CountUp";
 import { ArenaPointIcon } from "@/components/ArenaPointIcon";
+import { ReportDownloadButton } from "@/components/reports/ReportDownloadButton";
 
 function headline(accuracy: number) {
   if (accuracy >= 80) return { title: "Great Job!", sub: "You've successfully completed the quiz." };
@@ -220,6 +221,18 @@ export default async function QuizResultPage({ params }: PageProps<"/quiz/[id]/r
       </p>
 
       {actions}
+      {/* Academic Report: the student's own submitted answers as a PDF for the
+          college LMS. Only for a submitted (COMPLETED) attempt - the failed
+          branch above has no such action, and the route re-checks it. Reading
+          only: downloading never changes the attempt, the score or points. */}
+      <div className="sa-qr-report">
+        <ReportDownloadButton
+          href={`/quiz/${id}/report`}
+          label="Download My Submission (PDF)"
+          className="sa-qr-btn is-small"
+          align="center"
+        />
+      </div>
     </section>
   );
 }

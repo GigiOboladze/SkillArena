@@ -576,7 +576,8 @@ a.card:hover,
 .sa-shell {
   display: flex;
   flex: 1;
-  min-height: 100vh;
+  min-height: 100vh; /* fallback for engines without dynamic viewport units */
+  min-height: 100dvh;
   background: var(--sa-ground);
 }
 .sa-main {
@@ -618,7 +619,22 @@ a.card:hover,
     display: flex;
     flex-direction: column;
     height: 100vh;
+    height: 100dvh;
     padding: 1.5rem 1rem 1.25rem;
+  }
+  /* Logo and the account/logout block never shrink; only the link list
+     between them gives up height and scrolls on its own, so logout, theme
+     and account stay reachable however short the window or long the nav. */
+  .sa-sidebar-inner > :not(.sa-sidebar-nav) {
+    flex: none;
+  }
+  .sa-sidebar-nav {
+    flex: 0 1 auto;
+    overscroll-behavior: contain;
+  }
+  @media (max-height: 640px) {
+    .sa-sidebar-inner { padding-top: 1rem; padding-bottom: 0.75rem; }
+    .sa-sidebar-nav.mt-8 { margin-top: 1rem; }
   }
 }
 .sa-nav-item {
@@ -3760,6 +3776,25 @@ a.card:hover,
     opacity: 0.55;
   }
 }
+/* Phones: the greeting card was ~170px tall (big title, roomy padding) and
+   pushed the stats and schedule below the fold. Same content, tighter. */
+@media (max-width: 639.98px) {
+  .sa-dash-hero > .relative {
+    gap: 0.2rem;
+    padding: 1.05rem 1.15rem 1.1rem;
+  }
+  .sa-dash-hero h1 {
+    font-size: clamp(1.35rem, 6.2vw, 1.7rem);
+  }
+  .sa-dash-hero h1 + p {
+    font-size: 0.9rem;
+  }
+  .sa-dash-hero .sa-hero-cta {
+    margin-top: 0.45rem;
+    gap: 0.7rem;
+    font-size: 0.875rem;
+  }
+}
 
 .sa-dash-grid {
   display: grid;
@@ -4652,23 +4687,40 @@ a.card:hover,
   display: none;
 }
 @media (max-width: 1023.98px) {
+  /* Room for the docked tab bar (~4.4rem) plus the home-indicator inset -
+     counted ONCE here; the bar's own padding covers the same inset. */
   .sa-shell:has(.sa-topbar.has-bottomnav) {
     padding-top: 4rem;
-    padding-bottom: calc(5.25rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(4.6rem + env(safe-area-inset-bottom));
   }
+  .sa-shell:has(.sa-topbar.has-bottomnav) .sa-main {
+    padding-bottom: 1.75rem;
+  }
+  /* Docked to the physical bottom edge: the background runs under the iPhone
+     home indicator (viewport-fit=cover) and the tabs sit above it. */
   .sa-bottomnav {
     position: fixed;
-    left: 0.6rem;
-    right: 0.6rem;
-    bottom: calc(0.6rem + env(safe-area-inset-bottom));
+    left: 0;
+    right: 0;
+    bottom: 0;
     z-index: 45;
     display: grid;
     gap: 0.15rem;
-    padding: 0.4rem;
-    border-radius: 1.4rem;
-    border: 1px solid var(--sa-panel-border);
+    padding: 0.35rem max(0.5rem, env(safe-area-inset-right)) calc(0.35rem + env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));
+    border-top: 1px solid var(--sa-panel-border);
+    border-radius: 1.25rem 1.25rem 0 0;
     background: var(--sa-sidebar);
-    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(124, 92, 255, 0.08);
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(124, 92, 255, 0.06);
+  }
+  /* Anything scrolled into view (keyboard focus, find-in-page, a field the
+     on-screen keyboard reveals) stops clear of the fixed top bar and tab
+     bar instead of hiding underneath them. The bar itself is NOT hidden while
+     typing: with the default interactive-widget behaviour iOS and Android
+     keep fixed bottom bars behind the keyboard, and hiding it on focus made
+     it pop back under the finger mid-tap on a form's submit button. */
+  :root:has(.sa-topbar.has-bottomnav) {
+    scroll-padding-top: calc(4.5rem + env(safe-area-inset-top));
+    scroll-padding-bottom: calc(5.25rem + env(safe-area-inset-bottom));
   }
   .sa-tab {
     display: flex;
@@ -4722,7 +4774,7 @@ a.card:hover,
     outline-offset: 1px;
   }
   :root[data-theme="light"] .sa-bottomnav {
-    box-shadow: 0 12px 34px rgba(60, 40, 140, 0.18);
+    box-shadow: 0 -8px 28px rgba(60, 40, 140, 0.12);
   }
 }
 
@@ -7912,3 +7964,212 @@ input[type="file"]::file-selector-button:hover {
    flight - its submit buttons show they are busy instead of looking clickable. */
 form[data-sa-pending] button[type="submit"],
 form[data-sa-pending] input[type="submit"] { cursor: progress; opacity: 0.7; }
+
+
+/* =====================================================================
+   ArenaPets - shared bits used outside the ArenaPets pages (rarity
+   accents, equipped-pet avatars). Page styles: src/app/arenapets.css.
+   ===================================================================== */
+/* ---- Rarity accents ------------------------------------------------- */
+.r-common { --r: #b9bdcb; --r-soft: rgba(185, 189, 203, 0.16); --r-glow: rgba(185, 189, 203, 0.28); }
+.r-rare { --r: #5aa2ff; --r-soft: rgba(90, 162, 255, 0.15); --r-glow: rgba(90, 162, 255, 0.35); }
+.r-epic { --r: #ad7bff; --r-soft: rgba(173, 123, 255, 0.16); --r-glow: rgba(173, 123, 255, 0.38); }
+.r-mythic { --r: #ff6fc2; --r-soft: rgba(255, 111, 194, 0.15); --r-glow: rgba(255, 111, 194, 0.36); }
+.r-legendary { --r: #f6c453; --r-soft: rgba(246, 196, 83, 0.15); --r-glow: rgba(246, 196, 83, 0.38); }
+.r-exclusive { --r: #e2e2f0; --r-soft: rgba(226, 226, 240, 0.14); --r-glow: rgba(226, 226, 240, 0.3); }
+:root[data-theme="light"] .r-common { --r: #5f6473; --r-soft: rgba(95, 100, 115, 0.1); --r-glow: rgba(95, 100, 115, 0.18); }
+:root[data-theme="light"] .r-rare { --r: #1f6fe0; --r-soft: rgba(31, 111, 224, 0.1); --r-glow: rgba(31, 111, 224, 0.2); }
+:root[data-theme="light"] .r-epic { --r: #7438e6; --r-soft: rgba(116, 56, 230, 0.1); --r-glow: rgba(116, 56, 230, 0.2); }
+:root[data-theme="light"] .r-mythic { --r: #c42a84; --r-soft: rgba(196, 42, 132, 0.09); --r-glow: rgba(196, 42, 132, 0.2); }
+:root[data-theme="light"] .r-legendary { --r: #a86c0a; --r-soft: rgba(212, 150, 30, 0.12); --r-glow: rgba(212, 150, 30, 0.24); }
+
+/* ---- Pet avatars elsewhere (profile, leaderboard, staff lists) ------- */
+.sa-avatar.is-pet {
+  background: radial-gradient(circle at 50% 38%, var(--r-glow, rgba(124, 92, 255, 0.35)), transparent 72%), #15132a;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--r, #8b6cff) 55%, transparent);
+  overflow: hidden;
+}
+:root[data-theme="light"] .sa-avatar.is-pet {
+  background: radial-gradient(circle at 50% 38%, var(--r-glow, rgba(124, 92, 255, 0.25)), transparent 72%), #f3f0ff;
+}
+.sa-avatar.is-pet img {
+  width: 88%;
+  height: 88%;
+  object-fit: contain;
+  border-radius: 0;
+}
+.sa-avatar.is-pet.is-mastered {
+  box-shadow: inset 0 0 0 2px rgba(242, 182, 50, 0.85);
+}
+
+
+/* My Profile: real pets in the former placeholder slots. */
+.sa-mp-pet-tile.is-owned {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--r, #8b6bff) 45%, transparent);
+  background: radial-gradient(closest-side, var(--r-glow, rgba(124, 92, 255, 0.3)), transparent 85%), var(--sa-inset);
+  aspect-ratio: 1;
+  max-width: 7rem;
+}
+.sa-mp-pet-tile.is-owned img {
+  width: 88%;
+  height: 88%;
+  object-fit: contain;
+}
+
+/* ===================== Quiz integrity lock (QuizIntegrityGuard) ===================== */
+/* The wrapper only exists to carry `inert`; it must not change layout. */
+.sa-quiz-guarded { display: contents; }
+.sa-quiz-lock {
+  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: rgba(6, 3, 16, 0.72); backdrop-filter: blur(6px);
+}
+.sa-quiz-lock-card {
+  width: min(100%, 26rem); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center;
+  padding: 28px 24px; border-radius: 22px; border: 1px solid rgba(167, 139, 250, 0.25);
+  background: #140d26; color: #f5f3ff; box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.8);
+}
+.sa-quiz-lock-card h2 { font-size: 1.15rem; font-weight: 800; }
+.sa-quiz-lock-card p { font-size: 0.92rem; color: #a49cc4; }
+.sa-quiz-lock-card.is-danger { border-color: rgba(248, 113, 113, 0.55); }
+.sa-quiz-lock-card.is-danger h2 { color: #f87171; }
+.sa-quiz-lock-card .sa-qt-btn { margin-top: 6px; }
+.sa-quiz-lock-spinner {
+  width: 30px; height: 30px; border-radius: 50%;
+  border: 3px solid rgba(167, 139, 250, 0.25); border-top-color: #a78bfa;
+  animation: sa-quiz-lock-spin 0.8s linear infinite;
+}
+@keyframes sa-quiz-lock-spin { to { transform: rotate(360deg); } }
+:root[data-theme="light"] .sa-quiz-lock { background: rgba(246, 243, 253, 0.8); }
+:root[data-theme="light"] .sa-quiz-lock-card { background: #fff; color: #1a1030; border-color: rgba(109, 40, 217, 0.2); box-shadow: 0 30px 80px -30px rgba(76, 29, 149, 0.35); }
+:root[data-theme="light"] .sa-quiz-lock-card p { color: #665f80; }
+:root[data-theme="light"] .sa-quiz-lock-card.is-danger h2 { color: #dc2626; }
+@media (prefers-reduced-motion: reduce) { .sa-quiz-lock-spinner { animation-duration: 2.4s; } }
+
+/* =====================================================================
+   Scrollbars - one themed, thin style for the whole app.
+   Standard properties (Firefox, Chromium 121+): scrollbar-color is
+   inherited, so setting it on the root themes every scroll container;
+   scrollbar-width is not inherited, hence the universal selector (zero
+   specificity, so the few deliberate `scrollbar-width: none` strips keep
+   winning). Safari (no scrollbar-color support yet) gets the equivalent
+   ::-webkit-scrollbar styling. macOS / iOS / Android overlay scrollbars
+   keep their native auto-hiding behaviour - these rules only tint them
+   where the platform draws a classic scrollbar (Windows, Linux).
+   ===================================================================== */
+:root {
+  --sa-scroll-thumb: rgba(139, 92, 246, 0.42);
+  --sa-scroll-thumb-hover: rgba(167, 139, 250, 0.7);
+  --sa-scroll-track: transparent;
+  scrollbar-color: var(--sa-scroll-thumb) var(--sa-scroll-track);
+}
+/* App shells (dashboard / staff): reserve the scrollbar gutter so a page
+   doesn't jump sideways when its content grows past one screen. The gutter
+   shows the canvas (body) colour, so paint that the shell's ground colour.
+   Not applied to the full-bleed quiz / HootArena / public screens, whose
+   gradient backgrounds would end at the gutter. */
+:root:has(.sa-shell) {
+  scrollbar-gutter: stable;
+}
+:root:has(.sa-shell) body {
+  background: var(--sa-ground);
+}
+:root[data-theme="light"] {
+  --sa-scroll-thumb: rgba(109, 40, 217, 0.3);
+  --sa-scroll-thumb-hover: rgba(109, 40, 217, 0.55);
+}
+* {
+  scrollbar-width: thin;
+}
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: var(--sa-scroll-track); }
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--sa-scroll-thumb);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover { background-color: var(--sa-scroll-thumb-hover); }
+  ::-webkit-scrollbar-corner { background: transparent; }
+}
+
+/* ===================== Navigation progress (NavigationProgress) ===================== */
+.sa-navprogress {
+  position: fixed; top: 0; left: 0; z-index: 2147482000; height: 3px; width: 0;
+  background: linear-gradient(90deg, #8b6cff, #c084fc 60%, #f59e0b);
+  box-shadow: 0 0 10px rgba(139, 108, 255, 0.7);
+  pointer-events: none;
+}
+.sa-navprogress.is-loading { animation: sa-navprogress-grow 8s cubic-bezier(0.1, 0.6, 0.2, 1) forwards; }
+.sa-navprogress.is-done { width: 100%; opacity: 0; transition: width 0.18s ease-out, opacity 0.25s 0.12s ease; }
+@keyframes sa-navprogress-grow { 0% { width: 0; } 10% { width: 35%; } 100% { width: 88%; } }
+@media (prefers-reduced-motion: reduce) {
+  .sa-navprogress.is-loading { animation: none; width: 60%; }
+  .sa-navprogress.is-done { transition: none; }
+}
+
+/* ===================== In-page confirmation dialog (sa-confirm) ===================== */
+.sa-confirm {
+  margin: auto; padding: 0; border: 0; background: transparent; color: inherit;
+  width: min(calc(100% - 2rem), 26rem); max-width: none; overflow: visible;
+}
+.sa-confirm::backdrop { background: rgba(6, 3, 16, 0.65); backdrop-filter: blur(4px); }
+:root[data-theme="light"] .sa-confirm::backdrop { background: rgba(30, 20, 60, 0.35); }
+.sa-confirm-card {
+  display: flex; flex-direction: column; gap: 0.6rem; padding: 1.5rem;
+  border-radius: 1.25rem; border: 1px solid var(--sa-panel-border, rgba(167, 139, 250, 0.25));
+  background: var(--sa-sidebar, #140d26); color: var(--rahoot-ink);
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.75);
+}
+.sa-confirm-card h2 { font-size: 1.15rem; font-weight: 800; }
+.sa-confirm-card p { font-size: 0.92rem; color: var(--rahoot-muted); }
+.sa-confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.6rem; margin-top: 0.6rem; }
+@media (max-width: 420px) { .sa-confirm-actions > .btn { flex: 1 1 100%; justify-content: center; } }
+
+/* ======================= Academic report downloads ======================= */
+/* src/components/reports/ReportDownloadButton.tsx - the look of each button
+   comes from the surrounding page's own class (sa-qd-outline, sa-qr-btn,
+   sa-ghost-btn, ...); these rules only add the busy/error states. */
+.sa-dl { display: inline-flex; flex-direction: column; gap: 0.35rem; min-width: 0; max-width: 100%; }
+.sa-dl.is-start { align-items: flex-start; }
+.sa-dl.is-center { align-items: center; }
+.sa-dl.is-end { align-items: flex-end; }
+.sa-dl-btn { gap: 0.5rem; max-width: 100%; }
+.sa-dl-btn[aria-busy="true"] { cursor: progress; opacity: 0.8; }
+/* Long labels ("Download My Submission (PDF)") wrap on the narrowest phones instead of being cut off. */
+.sa-dl-label { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: center; text-wrap: balance; }
+.sa-dl-spin {
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: sa-dl-spin 0.7s linear infinite;
+}
+@keyframes sa-dl-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sa-dl-spin { animation-duration: 2.4s; } }
+.sa-dl-error { max-width: 22rem; font-size: 0.8rem; font-weight: 600; line-height: 1.35; color: var(--badge-danger-text); overflow-wrap: anywhere; }
+.sa-dl-error:empty { display: none; }
+.sa-dl.is-center .sa-dl-error { text-align: center; }
+.sa-dl.is-end .sa-dl-error { text-align: right; }
+/* Compact pill used in list rows ("PDF"). */
+.sa-ghost-btn.sa-dl-btn { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.25rem; }
+.sa-ghost-btn.sa-dl-btn svg { width: 1rem; height: 1rem; }
+/* Quiz result page: a single report action under the three main actions. */
+.sa-qr-report { margin-top: 18px; display: flex; justify-content: center; width: 100%; }
+@media (max-width: 639.98px) {
+  /* Finished HootArena game: "Download Session Report" + "View final results" share the row, wrapping on phones. */
+  .sa-hg-top-actions { flex-wrap: wrap; }
+  .sa-hg-top-actions > .sa-dl { flex: 1 1 100%; }
+  .sa-hg-top-actions > .sa-dl > .sa-dl-btn { width: 100%; justify-content: center; min-height: 2.75rem; }
+}
+@media (max-width: 639px) {
+  /* HootArena host final screen: the report button wraps under "Return to HootArena" on phones. */
+  .ha-bar:has(> .sa-dl) { flex-wrap: wrap; }
+  .ha-bar > .sa-dl { flex: 1 1 100%; }
+  .ha-bar > .sa-dl > .sa-dl-btn { width: 100%; }
+}

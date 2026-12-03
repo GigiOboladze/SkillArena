@@ -198,7 +198,7 @@ async function run() {
   sEligible.on("dialog", (d) => d.accept());
   await Promise.all([
     sEligible.waitForURL(`${BASE}/quiz/${quizId}/result`),
-    main(sEligible).getByRole("button", { name: "Submit quiz" }).click(),
+    main(sEligible).getByRole("button", { name: "Submit quiz", exact: true }).click().then(() => main(sEligible).getByRole("button", { name: "Yes, submit quiz" }).click()),
   ]);
   // The score display count-up animates for ~700ms - wait for it to settle
   // before reading the text (the underlying score is correct immediately;
@@ -237,7 +237,10 @@ async function run() {
     await sCheater.waitForTimeout(300);
   }
 
+  // The chip shows the SERVER-confirmed count: wait for the report to land rather than a fixed sleep.
+  const waitChip = (n) => sCheater.waitForFunction((n) => new RegExp(n + "\\s*/\\s*3").test(document.querySelector(".sa-qt-tabs-chip")?.textContent || ""), n, { timeout: 10000 }).catch(() => {});
   await simulateSwitch();
+  await waitChip(1);
   let counterText = await main(sCheater).innerText();
   await assert(counterText.includes("1 / 3"), "expected tab-switch counter at 1/3 after first switch");
   await assert(
@@ -245,6 +248,7 @@ async function run() {
     "the first switch must show the mild warning, not the final one"
   );
   await simulateSwitch();
+  await waitChip(2);
   counterText = await main(sCheater).innerText();
   await assert(counterText.includes("2 / 3"), "expected tab-switch counter at 2/3 after second switch");
   await assert(

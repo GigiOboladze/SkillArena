@@ -6,8 +6,10 @@ import { eligibleHomeworkWhere, getUngroupedSubjectAssignments } from "@/lib/sub
 import { getProgram } from "@/lib/programs";
 import { requestNow, timeAgo } from "@/lib/time-ago";
 import { DashboardView, type DashboardStanding } from "@/components/student/DashboardView";
+import { getEquippedPetAvatars } from "@/lib/arenapets/economy";
 import { SCHEDULE_VIEWS, schoolWeekday, type ScheduleView } from "@/lib/schedule";
 import { NEWS, NEWS_ROTATE_MS } from "@/lib/news";
+import { formatReportDate } from "@/lib/reports/formatting";
 
 const WEEK_MS = 7 * 24 * 3600 * 1000;
 
@@ -35,7 +37,7 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
   // Everything below is independent, so it all runs in one parallel batch.
   // The eligible-quiz list needs the student's memberships first, so that
   // pair is chained inside the batch rather than holding up the rest.
-  const [program, publishedQuizzes, attempts, leaderboard, ungroupedSubjects, scheduleEntries] = await Promise.all([
+  const [program, publishedQuizzes, attempts, leaderboard, ungroupedSubjects, scheduleEntries, hootPlayers] = await Promise.all([
     getProgram(programId),
     eligibleHomeworkWhere(student.id, programId).then((eligibleWhere) =>
       prisma.homework.findMany({
@@ -54,6 +56,14 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
     prisma.scheduleEntry.findMany({
       where: { studentId: student.id },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+    }),
+    // Finished HootArena games this student joined while signed in - each
+    // has a downloadable submission report (src/lib/reports).
+    prisma.hootPlayer.findMany({
+      where: { userId: student.id, game: { status: "FINISHED" } },
+      orderBy: { joinedAt: "desc" },
+      take: 10,
+      select: { game: { select: { id: true, title: true, finishedAt: true, createdAt: true } } },
     }),
   ]);
 
@@ -103,6 +113,8 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
 
   const standings: DashboardStanding[] = leaderboard.slice(0, 3).map((e, i) => ({ ...e, rank: i + 1 }));
   if (leaderboardEntry && rankIndex >= 3) standings.push({ ...leaderboardEntry, rank });
+  const standingPets = await getEquippedPetAvatars(standings.map((s) => s.studentId));
+  for (const s of standings) s.pet = standingPets.get(s.studentId) ?? null;
 
   const activity = [...finishedAttempts]
     .sort((a, b) => finishedAt(b).getTime() - finishedAt(a).getTime())
@@ -149,6 +161,11 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
       hasAnySchedule={scheduleEntries.length > 0}
       news={NEWS}
       newsIntervalMs={NEWS_ROTATE_MS}
+      hootSessions={hootPlayers.map((h) => ({
+        gameId: h.game.id,
+        title: h.game.title,
+        date: formatReportDate(h.game.finishedAt ?? h.game.createdAt),
+      }))}
     />
   );
 }

@@ -126,7 +126,7 @@ try {
   const before = await balanceInDb();
   await step("last question goes to the pre-submission review, then submit lands on the result", async () => {
     await Promise.all([p.waitForURL(`${BASE}/quiz/${quiz.id}/review`), p.getByRole("link", { name: "Review answers" }).click()]);
-    await Promise.all([p.waitForURL(`${BASE}/quiz/${quiz.id}/result`), p.getByRole("button", { name: "Submit quiz" }).click()]);
+    await Promise.all([p.waitForURL(`${BASE}/quiz/${quiz.id}/result`), p.getByRole("button", { name: "Submit quiz", exact: true }).click().then(() => p.getByRole("button", { name: "Yes, submit quiz" }).click())]);
   });
 
   await step("result shows the real score, accuracy, earned points and balance", async () => {
@@ -243,7 +243,7 @@ try {
       await m.waitForSelector(".sa-qt-option.is-selected");
       await m.waitForLoadState("networkidle");
       await Promise.all([m.waitForURL(`${BASE}/quiz/${q.id}/review`), m.getByRole("link", { name: "Review answers" }).click()]);
-      await Promise.all([m.waitForURL(`${BASE}/quiz/${q.id}/result`), m.getByRole("button", { name: "Submit quiz" }).click()]);
+      await Promise.all([m.waitForURL(`${BASE}/quiz/${q.id}/result`), m.getByRole("button", { name: "Submit quiz", exact: true }).click().then(() => m.getByRole("button", { name: "Yes, submit quiz" }).click())]);
       await m.waitForTimeout(1500);
       assert((await m.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, "result page overflows");
       await m.screenshot({ path: `/tmp/shots/qx-${label}-r.png`, fullPage: true });

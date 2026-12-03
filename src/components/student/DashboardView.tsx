@@ -1,15 +1,17 @@
 import { ArenaPointIcon, ArenaPoints } from "@/components/ArenaPointIcon";
 import type React from "react";
 import Link from "next/link";
-import { Avatar } from "./Avatar";
+import { Avatar, type AvatarPet } from "./Avatar";
 import {
   IconArrowRight,
   IconBolt,
   IconCheck,
   IconClock,
+  IconGamepad,
   IconTrophy,
   IconX,
 } from "./Icons";
+import { ReportDownloadButton } from "@/components/reports/ReportDownloadButton";
 import { NewsCarousel } from "./NewsCarousel";
 import { ScheduleIcon } from "./ScheduleIcon";
 import { SCHEDULE_VIEWS, formatDays, type ScheduleView } from "@/lib/schedule";
@@ -39,6 +41,8 @@ export type DashboardStanding = {
   lastName: string;
   totalScore: number;
   rank: number;
+  /** Equipped ArenaPets companion, if any (cosmetic). */
+  pet?: AvatarPet | null;
 };
 
 export type DashboardScheduleEntry = {
@@ -73,7 +77,11 @@ export type DashboardViewProps = {
   hasAnySchedule: boolean;
   news: NewsItem[];
   newsIntervalMs: number;
+  /** Finished HootArena games this student joined while signed in (newest first). */
+  hootSessions: DashboardHootSession[];
 };
+
+export type DashboardHootSession = { gameId: string; title: string; date: string };
 
 // How many available quizzes show before "Show all".
 const QUIZ_PREVIEW = 6;
@@ -412,22 +420,65 @@ export function DashboardView(p: DashboardViewProps) {
           ) : (
             <ul className="sa-panel divide-y divide-[var(--rahoot-border)] overflow-hidden">
               {p.completed.map((a) => (
-                <li key={a.id} className="flex items-center gap-4 px-4 py-3.5">
+                <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5">
                   <span className={`sa-activity-icon ${a.failed ? "is-red" : "is-green"}`}>
                     {a.failed ? <IconX className="h-4 w-4" /> : <IconCheck className="h-4 w-4" />}
                   </span>
-                  <div className="min-w-0 flex-1">
+                  {/* min width: on the narrowest phones the actions wrap under the title instead of crushing it. */}
+                  <div className="min-w-[8.5rem] flex-1">
                     <p className="truncate font-semibold">{a.title}</p>
                     <p className="text-xs text-rahoot-muted">
                       {a.failed ? "Failed" : "Completed"} &middot; {a.score} / {a.totalQuestions}
                     </p>
                   </div>
-                  <Link href={`/quiz/${a.homeworkId}/result`} className="sa-ghost-btn">
-                    Review
-                  </Link>
+                  <span className="ml-auto flex flex-none flex-wrap items-center justify-end gap-2">
+                    {!a.failed && (
+                      <ReportDownloadButton
+                        href={`/quiz/${a.homeworkId}/report`}
+                        label="PDF"
+                        ariaLabel={`Download my submission (PDF): ${a.title}`}
+                        className="sa-ghost-btn"
+                        align="end"
+                      />
+                    )}
+                    <Link href={`/quiz/${a.homeworkId}/result`} className="sa-ghost-btn">
+                      Review
+                    </Link>
+                  </span>
                 </li>
               ))}
             </ul>
+          )}
+
+          {p.hootSessions.length > 0 && (
+            <>
+              <h2 className="sa-section-title mt-8">
+                <IconGamepad className="h-5 w-5 text-rahoot-red" />
+                HootArena sessions
+              </h2>
+              <ul className="sa-panel divide-y divide-[var(--rahoot-border)] overflow-hidden">
+                {p.hootSessions.map((h) => (
+                  <li key={h.gameId} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5">
+                    <span className="sa-activity-icon is-green">
+                      <IconGamepad className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-[8.5rem] flex-1">
+                      <p className="truncate font-semibold">{h.title}</p>
+                      <p className="text-xs text-rahoot-muted">Completed &middot; {h.date}</p>
+                    </div>
+                    <span className="ml-auto flex-none">
+                      <ReportDownloadButton
+                        href={`/dashboard/hootarena/${h.gameId}/report`}
+                        label="PDF"
+                        ariaLabel={`Download my HootArena submission (PDF): ${h.title}`}
+                        className="sa-ghost-btn"
+                        align="end"
+                      />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </section>
 
@@ -485,7 +536,7 @@ export function DashboardView(p: DashboardViewProps) {
                     className={`sa-mini-row ${s.studentId === p.studentId ? "is-you" : ""}`}
                   >
                     <span className="w-5 text-center text-xs font-black text-rahoot-muted">{s.rank}</span>
-                    <Avatar seed={s.studentId} firstName={s.firstName} lastName={s.lastName} size={30} />
+                    <Avatar pet={s.pet} seed={s.studentId} firstName={s.firstName} lastName={s.lastName} size={30} />
                     <span className="min-w-0 flex-1 truncate text-sm font-semibold">
                       {s.firstName} {s.lastName}
                       {s.studentId === p.studentId && <span className="ml-1 text-rahoot-red">(you)</span>}

@@ -186,3 +186,23 @@ export function IconPlus({ className }: IconProps) {
     </svg>
   );
 }
+
+export function IconCode({ className }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="m8.5 8-4 4 4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13" />
+    </svg>
+  );
+}
+
+export function IconPaw({ className }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <ellipse cx="6.2" cy="10.2" rx="1.7" ry="2.2" />
+      <ellipse cx="10" cy="6.6" rx="1.7" ry="2.3" />
+      <ellipse cx="14.4" cy="6.6" rx="1.7" ry="2.3" />
+      <ellipse cx="18" cy="10.2" rx="1.7" ry="2.2" />
+      <path d="M12.2 11.6c-2.6 0-5 2.9-5 5.4 0 1.6 1.2 2.5 2.6 2.5 1 0 1.6-.5 2.4-.5s1.4.5 2.4.5c1.4 0 2.6-.9 2.6-2.5 0-2.5-2.4-5.4-5-5.4Z" />
+    </svg>
+  );
+}

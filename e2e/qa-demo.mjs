@@ -36,7 +36,7 @@ try {
       await p.getByRole("button", { name: `opt ${q + 1}.${picks[q] + 1}` }).click(); await p.waitForTimeout(600);
     }
     await Promise.all([p.waitForURL(`${BASE}/quiz/${fx.quiz.id}/review`), p.getByRole("link", { name: "Review answers" }).click()]);
-    await Promise.all([p.waitForURL(`${BASE}/quiz/${fx.quiz.id}/result`), p.getByRole("button", { name: "Submit quiz" }).click()]);
+    await Promise.all([p.waitForURL(`${BASE}/quiz/${fx.quiz.id}/result`), p.getByRole("button", { name: "Submit quiz", exact: true }).click().then(() => p.getByRole("button", { name: "Yes, submit quiz" }).click())]);
     const at = await prisma.quizAttempt.findFirst({ where: { studentId: stu.id, homeworkId: fx.quiz.id } });
     assert(at.status === "COMPLETED" && at.score === 3, `stored ${at.status} ${at.score}/${at.totalQuestions}`);
     assert(/3\s*\/\s*4|3 of 4|75%/.test(await p.locator("main").innerText()), "result page does not show 3/4");

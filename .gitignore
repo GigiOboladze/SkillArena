@@ -65,3 +65,11 @@ docs/skillarena-technical-documentation/INVESTIGATION_PROGRESS.md
 /Claude outputs/
 schema-diff.sql
 deploy-to-railway.log
+
+# Monaco editor bundle, copied from node_modules at build time (scripts/copy-monaco.mjs)
+/public/monaco/
+
+# Algorithms code runner: its secret token and local logs (never committed)
+/runner/.runner-token
+code-runner.log
+setup-code-runner.log

@@ -107,11 +107,14 @@ model User {
   programId String?
   program   Program? @relation(fields: [programId], references: [id], onDelete: Restrict)
 
-  quizAttempts   QuizAttempt[]
-  ownedHomeworks Homework[]            @relation("HomeworkOwner")
-  subjectGroups  StudentSubjectGroup[]
-  bugReports     BugReport[]
-  hootGamesHosted HootGame[] @relation("HootGameHost")
+  quizAttempts    QuizAttempt[]
+  ownedHomeworks  Homework[]            @relation("HomeworkOwner")
+  subjectGroups   StudentSubjectGroup[]
+  bugReports      BugReport[]
+  hootGamesHosted HootGame[]            @relation("HootGameHost")
+  // HootArena players that joined while signed in to this student account
+  // (optional link - anonymous players have none). See HootPlayer.userId.
+  hootPlayers     HootPlayer[]          @relation("HootPlayerUser")
 
   // Student profile fields an admin maintains over time (all optional - a
   // student can be created without them and they're filled in later).
@@ -132,12 +135,23 @@ model User {
   // Staff scope assignments (see src/lib/authz). Each only means something
   // for its own role and is ignored for every other role.
   lecturerAssignments LecturerAssignment[]
-  captainStudents     CaptainStudent[]  @relation("CaptainStudentCaptain")
-  assignedCaptains    CaptainStudent[]  @relation("CaptainStudentStudent")
+  captainStudents     CaptainStudent[]     @relation("CaptainStudentCaptain")
+  assignedCaptains    CaptainStudent[]     @relation("CaptainStudentStudent")
   captainCohorts      CohortCaptain[]
   cohortMembership    CohortMember?
   supervisedCaptains  CaptainSupervision[] @relation("SupervisionSenior")
   supervisors         CaptainSupervision[] @relation("SupervisionCaptain")
+
+  // Algorithms (coding challenges).
+  algorithmChallengesAuthored AlgorithmChallenge[]  @relation("AlgorithmAuthor")
+  algorithmSubmissions        AlgorithmSubmission[]
+  algorithmDrafts             AlgorithmDraft[]
+
+  // ArenaPets (cosmetic collectibles bought with spendable ArenaPoints).
+  arenaWallet       ArenaWallet?
+  arenaTransactions ArenaPointsTransaction[]
+  pets              StudentPet[]
+  petCatalogChanges PetCatalogChange[]
 
   @@index([programId])
   @@map("users")
@@ -150,14 +164,14 @@ model User {
 // ephemeral and not shared across instances, so local disk was never a
 // viable option here; DB-backed bytes work identically in dev/Docker/Cloud Run.
 model BugReport {
-  id          String          @id @default(cuid())
+  id          String            @id @default(cuid())
   studentId   String
-  student     User            @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  student     User              @relation(fields: [studentId], references: [id], onDelete: Cascade)
   description String
-  status      BugReportStatus @default(OPEN)
+  status      BugReportStatus   @default(OPEN)
   priority    BugReportPriority @default(MEDIUM)
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
 
   attachments BugReportAttachment[]
 
@@ -199,21 +213,21 @@ enum StudentNoteKind {
 // are copied onto the row so the history stays readable even after that
 // admin account is renamed or removed (authorId then becomes null).
 model StudentNote {
-  id        String          @id @default(cuid())
-  studentId String
-  student   User            @relation("StudentNoteSubject", fields: [studentId], references: [id], onDelete: Cascade)
-  authorId  String?
-  author    User?           @relation("StudentNoteAuthor", fields: [authorId], references: [id], onDelete: SetNull)
-  authorName String
-  authorRole String
-  kind      StudentNoteKind
-  body      String
+  id             String          @id @default(cuid())
+  studentId      String
+  student        User            @relation("StudentNoteSubject", fields: [studentId], references: [id], onDelete: Cascade)
+  authorId       String?
+  author         User?           @relation("StudentNoteAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  authorName     String
+  authorRole     String
+  kind           StudentNoteKind
+  body           String
   motivationFrom Int?
   motivationTo   Int?
   // Optional follow-up reminder attached to a note (captains, success managers).
   followUpAt     DateTime?
   followUpDoneAt DateTime?
-  createdAt DateTime        @default(now())
+  createdAt      DateTime        @default(now())
 
   attachments StudentNoteAttachment[]
 
@@ -255,10 +269,11 @@ model Program {
   // all (see Group's own schema comment).
   groupCount Int @default(3)
 
-  subjects Subject[]
-  users    User[]
-  cohorts  Cohort[]
-  incoSubmissions IncoSubmission[]
+  subjects            Subject[]
+  users               User[]
+  cohorts             Cohort[]
+  incoSubmissions     IncoSubmission[]
+  algorithmChallenges AlgorithmChallenge[]
 
   @@map("programs")
 }
@@ -285,10 +300,11 @@ model Subject {
   order     Int      @default(0)
   createdAt DateTime @default(now())
 
-  groups        Group[]
-  studentGroups StudentSubjectGroup[]
-  homeworks     Homework[]
+  groups              Group[]
+  studentGroups       StudentSubjectGroup[]
+  homeworks           Homework[]
   lecturerAssignments LecturerAssignment[]
+  algorithmChallenges AlgorithmChallenge[]
 
   @@unique([programId, name])
   @@index([programId])
@@ -302,9 +318,10 @@ model Group {
   name      String
   order     Int     @default(0)
 
-  studentMemberships StudentSubjectGroup[]
-  quizTargets        QuizTargetGroup[]
+  studentMemberships  StudentSubjectGroup[]
+  quizTargets         QuizTargetGroup[]
   lecturerAssignments LecturerAssignment[]
+  algorithmTargets    AlgorithmTargetGroup[]
 
   @@unique([subjectId, name])
   @@index([subjectId])
@@ -516,6 +533,20 @@ model QuizAttempt {
   answers AttemptAnswer[]
   events  QuizAttemptEvent[]
 
+  // Immutable copy of exactly what was graded, written once in the same
+  // statement that flips the attempt to COMPLETED (submitQuizAttempt): the
+  // quiz title, every question in order with its options (ids, text, order,
+  // correctness) and the option the student had selected. Questions and
+  // options stay editable after students submit (saveQuestionWithOptions
+  // edits them in place; deleting a question cascades its AttemptAnswer
+  // rows), so this snapshot - not the live rows - is what the student's
+  // Academic Report is built from. NULL for attempts submitted before it
+  // existed and for FAILED attempts. Shape: src/lib/reports/snapshot.ts.
+  submissionSnapshot Json?
+
+  // The ArenaPets ledger credit for this attempt, once it has been synced (see src/lib/arenapets/economy.ts).
+  arenaCredit ArenaPointsTransaction?
+
   @@unique([studentId, homeworkId])
   @@index([homeworkId])
   @@map("quiz_attempts")
@@ -549,12 +580,17 @@ model AttemptAnswer {
 }
 
 model QuizAttemptEvent {
-  id        String               @id @default(cuid())
-  attemptId String
-  attempt   QuizAttempt          @relation(fields: [attemptId], references: [id], onDelete: Cascade)
-  type      QuizAttemptEventType
-  at        DateTime             @default(now())
+  id            String               @id @default(cuid())
+  attemptId     String
+  attempt       QuizAttempt          @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  type          QuizAttemptEventType
+  at            DateTime             @default(now())
+  /// Random id stamped by the client on each reported departure; the unique
+  /// index below makes a retried/duplicated report count exactly once.
+  /// NULL for server-generated events (FAILED) and for pre-dedup history.
+  clientEventId String?
 
+  @@unique([attemptId, clientEventId])
   @@index([attemptId])
   @@map("quiz_attempt_events")
 }
@@ -638,9 +674,9 @@ enum HootQuestionType {
 // management (a regular Admin manages games they created; Super Admin
 // manages any), since the admin side stays fully account-based.
 model HootGame {
-  id     String @id @default(cuid())
-  pin    String @unique
-  title  String
+  id    String @id @default(cuid())
+  pin   String @unique
+  title String
 
   hostId String
   host   User   @relation("HootGameHost", fields: [hostId], references: [id], onDelete: Restrict)
@@ -662,13 +698,21 @@ model HootGame {
 }
 
 model HootQuestion {
-  id     String @id @default(cuid())
+  id     String   @id @default(cuid())
   gameId String
   game   HootGame @relation(fields: [gameId], references: [id], onDelete: Cascade)
 
   order Int
   type  HootQuestionType
   text  String
+
+  // When the host first put this question on screen (startHootQuestion).
+  // Questions are locked once a game leaves LOBBY, so the row itself is the
+  // historical content; this stamp is what lets a student's report tell a
+  // question they were shown but didn't answer apart from one that closed
+  // before they joined. NULL = never presented (or a game played before
+  // this column existed).
+  presentedAt DateTime?
 
   options   HootOption[]
   responses HootResponse[]
@@ -709,6 +753,16 @@ model HootPlayer {
   username    String
   clientToken String
 
+  // Set only when the browser that joined was signed in to a SkillArena
+  // STUDENT account - joining stays anonymous and PIN-only for everyone
+  // else. Used solely for that student's own HootArena submission report;
+  // never shown to the host or to other players. The unique index means one
+  // account has at most one player per game (a second join from another
+  // device resumes the same player). SetNull: deleting the account leaves
+  // the game's anonymous history intact.
+  userId String?
+  user   User?   @relation("HootPlayerUser", fields: [userId], references: [id], onDelete: SetNull)
+
   score     Int      @default(0)
   connected Boolean  @default(true)
   joinedAt  DateTime @default(now())
@@ -716,7 +770,9 @@ model HootPlayer {
   responses HootResponse[]
 
   @@unique([gameId, username])
+  @@unique([gameId, userId])
   @@index([gameId])
+  @@index([userId])
   @@map("hoot_players")
 }
 
@@ -777,13 +833,13 @@ model ScheduleEntry {
 // A Lecturer teaches a subject to one group (JavaScript - Group I). One row per
 // subject/group combination.
 model LecturerAssignment {
-  id        String  @id @default(cuid())
+  id        String   @id @default(cuid())
   userId    String
-  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   subjectId String
-  subject   Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  subject   Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   groupId   String
-  group     Group   @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
   @@unique([userId, groupId])
@@ -863,4 +919,370 @@ model CaptainSupervision {
   @@unique([seniorId, captainId])
   @@index([captainId])
   @@map("captain_supervision")
+}
+
+// ===========================================================================
+// Algorithms - JavaScript coding challenges (stdin -> stdout), graded by an
+// isolated sandbox runner (see runner/README.md and src/lib/algorithms).
+// No ArenaPoints: nothing here feeds the leaderboard.
+// ===========================================================================
+
+enum AlgorithmStatus {
+  DRAFT // being authored, or taken offline ("unpublished") - invisible to students
+  PUBLISHED // visible to targeted students, accepts submissions
+  ARCHIVED // retired; history kept, invisible to students
+}
+
+enum AlgorithmDifficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum AlgorithmLanguage {
+  JAVASCRIPT
+}
+
+enum AlgorithmSubmissionStatus {
+  QUEUED
+  RUNNING
+  ACCEPTED
+  PARTIALLY_PASSED
+  WRONG_ANSWER
+  RUNTIME_ERROR
+  TIME_LIMIT_EXCEEDED
+  MEMORY_LIMIT_EXCEEDED
+  OUTPUT_LIMIT_EXCEEDED
+  INTERNAL_ERROR // judge/infrastructure failure - never the student's fault
+}
+
+enum AlgorithmVerdict {
+  PASSED
+  WRONG_ANSWER
+  RUNTIME_ERROR
+  TIME_LIMIT_EXCEEDED
+  MEMORY_LIMIT_EXCEEDED
+  OUTPUT_LIMIT_EXCEEDED
+  INTERNAL_ERROR
+}
+
+// The stable identity of a challenge: who it targets and whether students can
+// see it. Everything that decides what counts as a correct answer (statement,
+// limits, test cases, reference solution) lives on an AlgorithmRevision, so a
+// published revision can be frozen while the author prepares the next one.
+model AlgorithmChallenge {
+  id        String          @id @default(cuid())
+  status    AlgorithmStatus @default(DRAFT)
+  programId String
+  program   Program         @relation(fields: [programId], references: [id], onDelete: Restrict)
+  subjectId String?
+  subject   Subject?        @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  authorId  String?
+  author    User?           @relation("AlgorithmAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+
+  // The revision students currently see and are graded against. Null until
+  // the first publish. Kept when unpublished/archived (history still points
+  // at its own revision through each submission anyway).
+  publishedRevisionId String?            @unique
+  publishedRevision   AlgorithmRevision? @relation("AlgorithmPublishedRevision", fields: [publishedRevisionId], references: [id], onDelete: SetNull)
+
+  revisions    AlgorithmRevision[]    @relation("AlgorithmChallengeRevisions")
+  targetGroups AlgorithmTargetGroup[]
+  submissions  AlgorithmSubmission[]
+  drafts       AlgorithmDraft[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([programId])
+  @@index([subjectId])
+  @@index([status])
+  @@map("algorithm_challenges")
+}
+
+// One version of a challenge's content. Revisions are append-only: once one is
+// frozen (published), any further edit clones it into revision number + 1.
+// Submissions reference the exact revision they were graded against, so
+// history is never silently re-graded.
+model AlgorithmRevision {
+  id          String             @id @default(cuid())
+  challengeId String
+  challenge   AlgorithmChallenge @relation("AlgorithmChallengeRevisions", fields: [challengeId], references: [id], onDelete: Cascade)
+  number      Int
+
+  title             String
+  description       String              @default("")
+  inputFormat       String              @default("")
+  outputFormat      String              @default("")
+  constraints       String              @default("")
+  difficulty        AlgorithmDifficulty @default(EASY)
+  language          AlgorithmLanguage   @default(JAVASCRIPT)
+  starterCode       String              @default("")
+  referenceSolution String              @default("") // never sent to students
+  timeLimitMs       Int                 @default(2000)
+  memoryLimitMb     Int                 @default(128)
+
+  frozen      Boolean   @default(false) // true once published - immutable from then on
+  validatedAt DateTime? // reference solution passed every enabled case; cleared by any edit
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  testCases   AlgorithmTestCase[]
+  submissions AlgorithmSubmission[]
+  drafts      AlgorithmDraft[]
+  publishedOf AlgorithmChallenge?   @relation("AlgorithmPublishedRevision")
+
+  @@unique([challengeId, number])
+  @@map("algorithm_revisions")
+}
+
+// stdin + expected stdout. Hidden cases are graded but never shown; public
+// ones double as the worked examples on the problem page.
+model AlgorithmTestCase {
+  id             String            @id @default(cuid())
+  revisionId     String
+  revision       AlgorithmRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  order          Int
+  input          String            @default("")
+  expectedOutput String            @default("")
+  isHidden       Boolean           @default(true)
+  isEnabled      Boolean           @default(true)
+  explanation    String            @default("") // shown to students for public cases
+  note           String            @default("") // internal, admin-only
+
+  results AlgorithmSubmissionResult[]
+
+  @@index([revisionId, order])
+  @@map("algorithm_test_cases")
+}
+
+// Same targeting model as quizzes: a student sees a published challenge when
+// their group for the challenge's subject is one of these.
+model AlgorithmTargetGroup {
+  id          String             @id @default(cuid())
+  challengeId String
+  challenge   AlgorithmChallenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  groupId     String
+  group       Group              @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([challengeId, groupId])
+  @@index([groupId])
+  @@map("algorithm_target_groups")
+}
+
+model AlgorithmSubmission {
+  id             String                    @id @default(cuid())
+  studentId      String
+  student        User                      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  challengeId    String
+  challenge      AlgorithmChallenge        @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  revisionId     String
+  revision       AlgorithmRevision         @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  language       AlgorithmLanguage         @default(JAVASCRIPT)
+  sourceCode     String
+  status         AlgorithmSubmissionStatus @default(QUEUED)
+  passedCount    Int                       @default(0)
+  totalCount     Int                       @default(0)
+  message        String? // safe, student-facing summary of a failure
+  durationMs     Int?
+  // Client-generated per click: a double-click / retry of the same submit
+  // returns the existing row instead of grading twice.
+  idempotencyKey String
+
+  createdAt  DateTime  @default(now())
+  startedAt  DateTime?
+  finishedAt DateTime?
+
+  results AlgorithmSubmissionResult[]
+
+  @@unique([studentId, idempotencyKey])
+  @@index([studentId, challengeId, createdAt])
+  @@index([challengeId, createdAt])
+  @@index([status])
+  @@map("algorithm_submissions")
+}
+
+// One row per test case of a submission. Stores the student's own output
+// (truncated) for troubleshooting; the hidden case's input/expected output is
+// never copied here - it stays on the test case row.
+model AlgorithmSubmissionResult {
+  id           String              @id @default(cuid())
+  submissionId String
+  submission   AlgorithmSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  testCaseId   String?
+  testCase     AlgorithmTestCase?  @relation(fields: [testCaseId], references: [id], onDelete: SetNull)
+  ordinal      Int // 1-based position among the graded cases
+  isHidden     Boolean
+  verdict      AlgorithmVerdict
+  durationMs   Int?
+  actualOutput String? // truncated
+  errorOutput  String? // truncated stderr
+
+  @@index([submissionId])
+  @@map("algorithm_submission_results")
+}
+
+// Server-side autosave of the editor, one per student and challenge.
+// clientSeq is a client-side monotonic counter (ms timestamp): a save only
+// lands if it is newer than what is stored, so a slow, stale request can
+// never overwrite newer code.
+model AlgorithmDraft {
+  id          String             @id @default(cuid())
+  studentId   String
+  student     User               @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  challengeId String
+  challenge   AlgorithmChallenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  revisionId  String?
+  revision    AlgorithmRevision? @relation(fields: [revisionId], references: [id], onDelete: SetNull)
+  code        String
+  clientSeq   BigInt
+  updatedAt   DateTime           @updatedAt
+
+  @@unique([studentId, challengeId])
+  @@map("algorithm_drafts")
+}
+
+// =====================================================================
+// ArenaPets
+//
+// One currency, two accounting views. The academic total (leaderboard,
+// stats) is still computed live from quiz_attempts and is never touched by
+// spending. The SPENDABLE balance is a separate append-only ledger:
+//   - QUIZ_REWARD rows copy the score of each COMPLETED quiz attempt into
+//     the ledger exactly once (unique quizAttemptId), lazily, the first
+//     time the student's wallet is opened after the attempt completed.
+//     Deleting a quiz later does not claw the credit back (FK SET NULL).
+//   - PET_* rows are negative spends.
+// arena_wallets.balance is a cached SUM of the ledger, updated in the same
+// transaction as every ledger insert, with a CHECK (balance >= 0). Every
+// operation that changes it locks the wallet row first (SELECT ... FOR
+// UPDATE), so all of one student's spends are serialized.
+// HootArena and Algorithms never write to this ledger.
+// =====================================================================
+
+enum PetRarity {
+  COMMON
+  RARE
+  EPIC
+  MYTHIC
+  LEGENDARY
+  EXCLUSIVE // reserved for achievement/exclusive pets (e.g. AREON) - never purchasable with AP
+}
+
+enum PetAcquisition {
+  PURCHASE // bought in the Marketplace with ArenaPoints
+  EXCLUSIVE // granted some other way in the future; no purchase path exists
+}
+
+enum ArenaPointsTxType {
+  QUIZ_REWARD
+  PET_PURCHASE
+  PET_EVOLUTION
+  PET_MASTERY
+}
+
+model PetDefinition {
+  id           String         @id @default(cuid())
+  slug         String         @unique // also the artwork folder: public/images/arenapets/<slug>/
+  name         String
+  species      String
+  element      String
+  description  String         @default("")
+  rarity       PetRarity
+  acquisition  PetAcquisition @default(PURCHASE)
+  price        Int? // ArenaPoints; null = not purchasable
+  // isListed: shown in the Marketplace. isAvailable: can be bought right now.
+  // Both are refused by the server unless the full artwork set exists.
+  isListed     Boolean        @default(false)
+  isAvailable  Boolean        @default(false)
+  displayOrder Int            @default(0)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  owners       StudentPet[]
+  transactions ArenaPointsTransaction[]
+
+  @@map("pet_definitions")
+}
+
+// Price of each evolution step, shared by every regular pet.
+// toLevel: 2 = Stage II, 3 = Stage III, 4 = Stage IV, 5 = Mastery.
+model PetUpgradeTier {
+  toLevel   Int      @id
+  name      String
+  price     Int
+  updatedAt DateTime @updatedAt
+
+  @@map("pet_upgrade_tiers")
+}
+
+// A pet a student owns. level 1-4 = evolution Stage I-IV, 5 = Mastered
+// (Stage IV artwork + Mastery treatment). One ordinal makes "no skipping"
+// a single conditional UPDATE ... WHERE level = expected.
+model StudentPet {
+  id              String        @id @default(cuid())
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  petDefinitionId String
+  petDefinition   PetDefinition @relation(fields: [petDefinitionId], references: [id], onDelete: Restrict)
+  level           Int           @default(1) // CHECK 1..5 (migration SQL)
+  isEquipped      Boolean       @default(false) // at most one per user: partial unique index (migration SQL)
+  acquiredAt      DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  transactions ArenaPointsTransaction[]
+
+  @@unique([userId, petDefinitionId])
+  @@index([petDefinitionId])
+  @@map("student_pets")
+}
+
+model ArenaWallet {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  balance   Int      @default(0) // CHECK >= 0 (migration SQL); == SUM(ledger.amount)
+  updatedAt DateTime @updatedAt
+
+  @@map("arena_wallets")
+}
+
+model ArenaPointsTransaction {
+  id     String            @id @default(cuid())
+  userId String
+  user   User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type   ArenaPointsTxType
+  amount Int // signed: QUIZ_REWARD > 0, spends < 0 (CHECK in migration SQL)
+
+  quizAttemptId String?      @unique
+  quizAttempt   QuizAttempt? @relation(fields: [quizAttemptId], references: [id], onDelete: SetNull)
+  quizTitle     String? // snapshot, survives quiz deletion
+
+  petDefinitionId String?
+  petDefinition   PetDefinition? @relation(fields: [petDefinitionId], references: [id], onDelete: Restrict)
+  studentPetId    String?
+  studentPet      StudentPet?    @relation(fields: [studentPetId], references: [id], onDelete: SetNull)
+  fromLevel       Int?
+  toLevel         Int?
+
+  // Client-generated per confirmation; a replay returns the original result instead of spending twice.
+  idempotencyKey String?
+  createdAt      DateTime @default(now())
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, createdAt])
+  @@index([petDefinitionId])
+  @@map("arena_points_transactions")
+}
+
+// Append-only log of Super Admin edits to the pet catalog and upgrade prices.
+model PetCatalogChange {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  target    String // "pet:<slug>" or "tier:<toLevel>"
+  summary   String // human-readable "price: 40 -> 45; isAvailable: false -> true"
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("pet_catalog_changes")
 }

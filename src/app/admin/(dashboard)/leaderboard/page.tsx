@@ -3,6 +3,7 @@ import { getStaffWith } from "@/lib/staff-guard";
 import { getCumulativeLeaderboard } from "@/lib/quiz";
 import { resolveAdminProgramScope, listPrograms } from "@/lib/programs";
 import { LeaderboardView } from "@/components/student/LeaderboardView";
+import { getEquippedPetRecord } from "@/lib/arenapets/economy";
 import { ProgramSelector } from "@/components/ProgramSelector";
 
 export default async function AdminLeaderboardPage({
@@ -23,9 +24,12 @@ export default async function AdminLeaderboardPage({
     admin.role === "SUPER_ADMIN" ? listPrograms() : Promise.resolve([]),
   ]);
 
+  const pets = await getEquippedPetRecord(entries.map((e) => e.studentId));
+
   return (
     <LeaderboardView
       entries={entries}
+      pets={pets}
       description="Cumulative score across every quiz a student has completed in this program."
       actions={
         admin.role === "SUPER_ADMIN" && programs.length > 1 ? (

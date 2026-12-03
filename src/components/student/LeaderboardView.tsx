@@ -1,7 +1,7 @@
 import { ArenaPointIcon, ArenaPoints } from "@/components/ArenaPointIcon";
 import type { ReactNode } from "react";
 import type { CumulativeLeaderboardEntry } from "@/lib/quiz";
-import { Avatar } from "./Avatar";
+import { Avatar, type AvatarPet } from "./Avatar";
 
 /**
  * Leaderboard: a 3D podium for the top three (2nd - 1st - 3rd, the
@@ -24,8 +24,11 @@ export function LeaderboardView({
   currentStudentId,
   description = "Cumulative score across every subject, every group, and every quiz you and your classmates have completed.",
   actions,
+  pets,
 }: {
   entries: CumulativeLeaderboardEntry[];
+  /** Equipped ArenaPets companions by student id (getEquippedPetAvatars). Purely visual - never affects ranking. */
+  pets?: Record<string, AvatarPet>;
   currentStudentId?: string;
   description?: string;
   actions?: ReactNode;
@@ -75,6 +78,7 @@ export function LeaderboardView({
                     <div className="sa-podium-person">
                       <span className="sa-podium-ring">
                         <Avatar
+                          pet={pets?.[e.studentId]}
                           seed={e.studentId}
                           firstName={e.firstName}
                           lastName={e.lastName}
@@ -134,7 +138,7 @@ export function LeaderboardView({
                   // byte here is sent twice - in the HTML and in the RSC payload.
                   <li key={e.studentId} className={isYou ? "sa-rank-row is-you" : "sa-rank-row"}>
                     <span className={i < 3 ? "sa-rank-num is-top" : "sa-rank-num"}>{i + 1}</span>
-                    <Avatar seed={e.studentId} firstName={e.firstName} lastName={e.lastName} size={46} />
+                    <Avatar pet={pets?.[e.studentId]} seed={e.studentId} firstName={e.firstName} lastName={e.lastName} size={46} />
                     <div className="sa-rank-body">
                       <p className="sa-rank-name">
                         {`${e.firstName} ${e.lastName}`}

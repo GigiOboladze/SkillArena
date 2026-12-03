@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getCurrentStudent } from "@/lib/session";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Logo } from "@/components/Logo";
+import { QuizIntegrityGuard } from "./QuizIntegrityGuard";
 
 // Second line of defense behind proxy.ts: every server render under the
 // quiz-taking area re-checks the session before touching any attempt data.
@@ -9,11 +10,15 @@ import { Logo } from "@/components/Logo";
 // Distraction-free shell: the only header content is the SkillArena logo and
 // the theme toggle - none of the regular dashboard navigation. The logo is
 // deliberately not a link, so nothing in the header leads out of a quiz.
-export default async function QuizLayout({ children }: LayoutProps<"/quiz/[id]">) {
-  const student = await getCurrentStudent();
+//
+// The anti-cheat guard lives here (not in the question page) so it survives
+// question-to-question navigation; it only arms itself on /q/* and /review.
+export default async function QuizLayout({ children, params }: LayoutProps<"/quiz/[id]">) {
+  const [student, { id }] = await Promise.all([getCurrentStudent(), params]);
   if (!student) redirect("/login");
 
   return (
+    <QuizIntegrityGuard quizId={id}>
     <div className="sa-quiz">
       <div className="sa-quiz-bg" aria-hidden>
         <svg viewBox="0 0 1600 900" preserveAspectRatio="none" fill="none">
@@ -29,5 +34,6 @@ export default async function QuizLayout({ children }: LayoutProps<"/quiz/[id]">
       </header>
       <main className="sa-quiz-main">{children}</main>
     </div>
+    </QuizIntegrityGuard>
   );
 }

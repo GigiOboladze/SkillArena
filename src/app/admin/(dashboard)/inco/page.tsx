@@ -68,12 +68,13 @@ export default async function IncoInboxPage({
                   href={`/admin/inco/${s.id}`}
                   className="card flex items-center justify-between gap-3 p-4 hover:border-rahoot-red"
                 >
-                  <div>
-                    <div className="flex items-center gap-2">
+                  {/* min-w-0 + anywhere-wrapping: a long unbroken message must wrap, not push the button off a phone screen. */}
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className={`badge ${STATUS_CLASS[s.status]}`}>{INCO_STATUS_LABELS[s.status]}</span>
                       <span className="badge badge-neutral">{INCO_CATEGORY_LABELS[s.category]}</span>
                     </div>
-                    <p className="mt-1 font-semibold">{preview}</p>
+                    <p className="mt-1 font-semibold [overflow-wrap:anywhere]">{preview}</p>
                     <p className="mt-1 text-xs text-rahoot-muted">{schoolDateTime(s.createdAt)}</p>
                   </div>
                   <span className="btn btn-outline shrink-0 !py-1.5 !px-3 text-sm">ნახვა</span>

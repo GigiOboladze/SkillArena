@@ -13,6 +13,7 @@ import type {
 } from "@/lib/hootarena/socket-events";
 import { ArenaArt, Avatar, Confetti, HootPill, HootStage, Podium, QuestionProgress, TimerRing } from "@/components/hootarena/ui";
 import { IconArrowLeft, IconCheck, IconClock, IconUsers, IconWifiOff, IconX, IconStar } from "@/components/hootarena/icons";
+import { ReportDownloadButton } from "@/components/reports/ReportDownloadButton";
 
 type Phase = "connecting" | "lobby" | "question" | "reveal" | "leaderboard" | "finished" | "kicked";
 
@@ -25,6 +26,8 @@ export function HootPlayClient({
   username,
   gameTitle,
   pin,
+  reportHref = null,
+  endedOnLoad = false,
 }: {
   gameId: string;
   playerId: string;
@@ -32,6 +35,10 @@ export function HootPlayClient({
   username: string;
   gameTitle: string;
   pin: string;
+  /** Set only when this player is linked to the signed-in student account (see page.tsx). */
+  reportHref?: string | null;
+  /** The game was already FINISHED when this page loaded (the server then refuses player:join). */
+  endedOnLoad?: boolean;
 }) {
   const [phase, setPhase] = useState<Phase>("connecting");
   const [players, setPlayers] = useState<HootLobbyPlayer[]>([]);
@@ -192,6 +199,16 @@ export function HootPlayClient({
           <IconX size={40} />
         </span>
         <p className="text-lg font-bold">{error}</p>
+        {endedOnLoad && reportHref && (
+          // Reopened after the game ended: the student's own report is still available.
+          <ReportDownloadButton
+            href={reportHref}
+            label="Download My Submission"
+            ariaLabel="Download my HootArena submission (PDF)"
+            className="ha-btn ha-btn-outline"
+            align="center"
+          />
+        )}
         <Link href="/hootarena" className="ha-btn ha-btn-outline mt-2">
           <IconArrowLeft />
           Back
@@ -460,6 +477,17 @@ export function HootPlayClient({
               <span className="ha-spinner" aria-hidden />
               Waiting for the next question...
             </p>
+          )}
+          {finished && reportHref && (
+            // The game is already FINISHED in the database when this screen
+            // appears, so the student's own submission report is ready.
+            <ReportDownloadButton
+              href={reportHref}
+              label="Download My Submission"
+              ariaLabel="Download my HootArena submission (PDF)"
+              className="ha-btn ha-btn-outline"
+              align="center"
+            />
           )}
           {finished && (
             <Link href="/hootarena" className="ha-btn ha-btn-primary" style={{ minWidth: "min(100%, 18rem)" }}>

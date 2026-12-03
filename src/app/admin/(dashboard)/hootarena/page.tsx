@@ -8,6 +8,8 @@ import { AutoSubmitSelect } from "@/components/admin/AutoSubmitSelect";
 import { CopyPinButton } from "@/components/admin/CopyPinButton";
 import { deleteHootGame } from "./actions";
 import { DeleteHootGameIconButton } from "./DeleteHootGameIconButton";
+import { ReportDownloadButton } from "@/components/reports/ReportDownloadButton";
+import { formatReportDateTime } from "@/lib/reports/formatting";
 
 const svg = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
 
@@ -90,14 +92,37 @@ export default async function AdminHootArenaPage({ searchParams }: PageProps<"/a
 
   // No program/subject/group concept at all - HootArena is PIN/QR-joinable
   // by anyone, so every admin sees every active game (ownership only gates
-  // editing rights, via canAdminManageGame). No history view: a FINISHED
-  // game drops off this page the moment it ends.
+  // editing rights, via canAdminManageGame). A FINISHED game leaves this
+  // list the moment it ends and moves to "Completed sessions" below.
   const games = await prisma.hootGame.findMany({
     // Super Admin / legacy Admin see every active game (as before); the newer
     // hosting roles see only the games they created themselves.
     where: { status: { not: "FINISHED" }, ...(isFullAdmin(admin) ? {} : { hostId: admin.id }) },
     orderBy: { createdAt: "desc" },
     include: { host: { select: { id: true, username: true } }, _count: { select: { questions: true, players: true } } },
+  });
+
+  // Completed sessions, for their Academic Reports. Every finished game is one
+  // session (its own PIN), so each row is one independently exportable report.
+  // Only games this staff member may export (canAdminManageGame: the Super
+  // Admin any, everyone else their own) - the report route re-checks this.
+  const finishedGames = await prisma.hootGame.findMany({
+    where: {
+      status: "FINISHED",
+      ...(admin.role === "SUPER_ADMIN" ? {} : { hostId: admin.id }),
+      ...(q ? { OR: [{ title: { contains: q, mode: "insensitive" as const } }, { pin: { contains: q } }] } : {}),
+    },
+    orderBy: [{ finishedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+    take: 30,
+    select: {
+      id: true,
+      title: true,
+      pin: true,
+      finishedAt: true,
+      createdAt: true,
+      host: { select: { username: true } },
+      _count: { select: { players: true } },
+    },
   });
 
   const totals = games.reduce(
@@ -313,6 +338,45 @@ export default async function AdminHootArenaPage({ searchParams }: PageProps<"/a
           })}
         </ul>
       )}
+
+      {/* ---------------- Completed sessions (Academic Reports) ---------------- */}
+      <section aria-labelledby="ha-completed" className="flex flex-col gap-3">
+        <div>
+          <h2 id="ha-completed" className="text-xl font-black tracking-tight">
+            Completed sessions
+          </h2>
+          <p className="text-sm text-rahoot-muted">
+            Each finished game is one session with its own report: every question, the correct answer and its success rate.
+          </p>
+        </div>
+        {finishedGames.length === 0 ? (
+          <p className="text-sm text-rahoot-muted">{q ? "No completed sessions match." : "No completed sessions yet."}</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {finishedGames.map((game) => (
+              <li key={game.id} className="sa-panel flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+                <div className="min-w-0 flex-1 basis-56">
+                  <Link href={`/admin/hootarena/${game.id}`} className="block truncate font-bold hover:text-[#c4b5fd]">
+                    {game.title}
+                  </Link>
+                  <p className="text-sm text-rahoot-muted">
+                    PIN {game.pin} &bull; {formatReportDateTime(game.finishedAt ?? game.createdAt)} &bull; {game._count.players} player
+                    {game._count.players === 1 ? "" : "s"}
+                    {admin.role === "SUPER_ADMIN" ? <> &bull; Host: {game.host.username}</> : null}
+                  </p>
+                </div>
+                <ReportDownloadButton
+                  href={`/admin/hootarena/${game.id}/report`}
+                  label="Session report"
+                  ariaLabel={`Download session report: ${game.title}, PIN ${game.pin}`}
+                  className="sa-ghost-btn"
+                  align="end"
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
